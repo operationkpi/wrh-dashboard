@@ -3,7 +3,7 @@
 // the previous one, and saves the time of each change to last-updated.json (updatesUrl in config.js).
 // Until that file has caught up with a newer change, the page uses the time this browser first saw it.
 window.wrhUpdated = (function () {
-  const SECTIONS = {so: ['so_summary', 'so_waiting'], space: ['space'], opname: ['opname'], inventory: ['inventory'], inout: ['inout']};
+  const SECTIONS = {so: ['so_summary', 'so_waiting'], space: ['space'], opname: ['opname'], inventory: ['inventory'], inout: ['inout'], weekly: ['weekly']};
 
   // Row order and sheet row numbers are left out, so sorting a sheet does not count as a change.
   async function fingerprint(rows) {

@@ -75,10 +75,12 @@ wrhMarkSelected();
 const WRH_SETS = ['so_summary', 'space', 'opname', 'inventory', 'inout', 'so_waiting'];
 function wrhRefreshAll() { WRH_SETS.forEach((id) => dash.refresh(id)); }
 document.querySelectorAll('#wrh-refresh').forEach((btn) => {
-  btn.addEventListener('click', wrhRefreshAll);
+  btn.addEventListener('click', () => { wrhRefreshAll(); dash.refresh('weekly'); });
 });
 // Re-read the sheet every 5 minutes while the page is open and visible.
 setInterval(() => { if (document.visibilityState === 'visible') wrhRefreshAll(); }, 5 * 60 * 1000);
+// The weekly slides are a bigger file and change once a week, so once an hour is enough.
+setInterval(() => { if (document.visibilityState === 'visible') dash.refresh('weekly'); }, 60 * 60 * 1000);
 dash.onData(() => {
   const busy = WRH_SETS.map((id) => dash.data(id)).some((d) => d.status === 'loading' || d.refreshing);
   document.querySelectorAll('#wrh-refresh').forEach((b) => { b.disabled = busy; });
@@ -300,7 +302,7 @@ function wrhOpen(id, scroll) {
   if (scroll) { const el = document.getElementById(id); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 }
 document.querySelectorAll('.wrh [data-open]').forEach((b) => b.addEventListener('click', () => wrhOpen(b.dataset.open, true)));
-wrhOpen(['sec-space', 'sec-opname', 'sec-inventory', 'sec-inout'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
+wrhOpen(['sec-space', 'sec-opname', 'sec-inventory', 'sec-inout', 'sec-weekly'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
 
 dash.draw('space_mini', (el) => {
   const d = dash.data('space');
@@ -762,5 +764,60 @@ dash.draw('io_missing', (el) => {
     const li = document.createElement('li');
     li.textContent = m.item + ': ' + [m.in && 'in ' + q(m.in), m.out && 'out ' + q(m.out)].filter(Boolean).join(', ') + ' ' + m.unit;
     return li;
+  }));
+});
+
+// Section 6: Weekly Report
+window.wrhWeekly = () => {
+  const d = dash.data('weekly');
+  if (d.status !== 'ok') return null;
+  return {info: d.data.find((r) => r.kind === 'info'), slides: d.data.filter((r) => r.kind === 'slide')};
+};
+dash.draw('wk_week', (el) => { const w = window.wrhWeekly(); el.textContent = (w && w.info.week) || '—'; });
+dash.draw('wk_periods', (el) => {
+  const w = window.wrhWeekly();
+  el.replaceChildren(...(w ? w.info.periods : []).map((p) => { const s = document.createElement('span'); s.className = 'wrh-pill'; s.textContent = p; return s; }));
+});
+dash.draw('wk_pct', (el) => {
+  const w = window.wrhWeekly(), s = w && w.slides.flatMap((x) => x.stats).find((x) => /^% proses/i.test(x.label));
+  el.textContent = s ? s.value : '—';
+});
+dash.draw('wk_mini', (el) => {
+  const w = window.wrhWeekly(), stats = w ? w.slides.flatMap((x) => x.stats) : [];
+  el.replaceChildren(...stats.filter((s) => /^(jumlah so|jumlah do|ditutup)$/i.test(s.label)).map((s) => {
+    const r = document.createElement('span'); r.className = 'r';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.label + ' (month to date)';
+    const b = document.createElement('b'); b.textContent = s.value;
+    r.append(nm, b); return r;
+  }));
+});
+let wrhWeeklyShown;
+dash.draw('wk_graphs', (el) => {
+  const w = window.wrhWeekly(), d = dash.data('weekly');
+  if (!w) {
+    const p = document.createElement('p'); p.className = 'wrh-empty';
+    p.textContent = d.status === 'loading' ? 'Loading the Weekly Report…' : 'The Weekly Report did not load.';
+    el.replaceChildren(p); wrhWeeklyShown = null; return;
+  }
+  if (wrhWeeklyShown === d.data) return;
+  wrhWeeklyShown = d.data;
+  const add = (box, tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text) x.textContent = text; box.append(x); return x; };
+  el.replaceChildren(...w.slides.map((s) => {
+    const card = document.createElement('section'); card.className = 'wrh-tile';
+    const about = window.WRH_CONFIG.weeklySlides[s.slide];
+    add(card, 'h2', '', s.title);
+    add(card, 'p', 'wrh-sub', about);
+    for (const src of s.images) {
+      const img = add(add(card, 'div', 'wrh-graph', ''), 'img', '', '');
+      img.src = src; img.alt = s.title + '. ' + about;
+    }
+    if (s.stats.length) {
+      const box = add(card, 'div', 'wrh-wkstats', '');
+      for (const x of s.stats) { const r = add(box, 'div', '', ''); add(r, 'span', '', x.label); add(r, 'b', '', x.value); }
+    }
+    if (s.target.length) add(card, 'p', 'wrh-foot', 'Target per category, in the order of the graph: ' + s.target.join(' · '));
+    if (s.notes.length) add(card, 'p', 'wrh-foot', s.notes.join(' · '));
+    if (!s.images.length && !s.stats.length) add(card, 'p', 'wrh-empty', 'No graph on slide ' + s.slide + ' of the report.');
+    return card;
   }));
 });

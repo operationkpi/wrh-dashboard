@@ -185,6 +185,15 @@
 .wrh-iobar .n { font-variant-numeric: tabular-nums; }
 .wrh-miss { font-size: 12.5px; color: var(--w-muted); } .wrh-miss summary { cursor: pointer; color: var(--w-fg); }
 .wrh-miss ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+/* The graphs are pictures with a white ground, so they sit on a white card to keep their colours. */
+.wrh-graph { overflow-x: auto; background: #fff; border-radius: 14px; padding: 6px; }
+.wrh-graph img { display: block; width: 100%; min-width: 460px; height: auto; }
+.wrh-weekly { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 18px; align-items: start; }
+.wrh-wkstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.wrh-wkstats div { display: grid; gap: 4px; align-content: space-between; padding: 12px 14px; border-radius: 14px; background: var(--w-tile-2); }
+.wrh-wkstats span { font-size: 12px; color: var(--w-muted); }
+.wrh-wkstats b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wrh-note { margin: 0; padding: 14px 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--w-accent) 45%, var(--w-line)); background: color-mix(in srgb, var(--w-accent) 8%, var(--w-tile)); font-size: 13px; display: grid; gap: 10px; }
 .wrh-upd { color: var(--w-muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .wrh-ov .wrh-upd { align-self: end; margin-top: auto; }
 .wrh-sec .wrh-upd { margin-left: auto; }
@@ -249,6 +258,13 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
       <span class="hero"><span class="num money"><span data-draw="io_n" data-newest="1" data-k="net" data-u="m3">—</span> m³</span><span class="cap">in minus out, <b data-draw="io_label" data-newest="1">—</b></span></span>
       <span class="wrh-mini" data-draw="io_mini"></span>
       <span class="wrh-upd" data-draw="updated" data-sec="inout"></span>
+    </button>
+    <button class="wrh-ov" type="button" data-open="sec-weekly" aria-controls="sec-weekly">
+      <span class="hd"><span class="wrh-secn">6</span>Weekly Report<span class="go">Open details →</span></span>
+      <span class="hero"><span class="num" data-draw="wk_pct">—</span><span class="cap">of SOs processed or closed this month, <b data-draw="wk_week">—</b></span></span>
+      <span class="wrh-foot">Updated once a week, not live</span>
+      <span class="wrh-mini" data-draw="wk_mini"></span>
+      <span class="wrh-upd" data-draw="updated" data-sec="weekly"></span>
     </button>
   </nav>
 
@@ -505,16 +521,26 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
     <p class="wrh-foot">Quantities from the "In-Out Weekly" tab of Warehouse Dashboard, m³ per unit from the "CBM Barang" tab of CBM Project Warehouse. "Check size" means the sheet gives one kg or one pack more than 0,02 m³, which looks like the size of a whole carton. Weeks run Saturday to Friday.</p>
   </section>
   </section>
+
+  <section class="wrh-section" id="sec-weekly" hidden>
+  <h2 class="wrh-sec" id="weekly-report"><span class="wrh-secn">6</span>Weekly Report<span class="wrh-upd" data-draw="updated" data-sec="weekly"></span></h2>
+  <div class="wrh-note">
+    <span><b>This is a weekly report: <span data-draw="wk_week">—</span>.</b> The numbers change once a week, when the report slides are updated. They are not live like the other sections. Week-1 is the newest week.</span>
+    <span class="wrh-chips" data-draw="wk_periods"></span>
+  </div>
+  <div class="wrh-weekly" data-draw="wk_graphs"></div>
+  <p class="wrh-foot">Graphs from the "Warehouse Performance Dashboard" Google Slides.</p>
+  </section>
 </div>
-<script src="config.js?v=20261230-5"></script>
-<script src="dash.js?v=20261230-5"></script>
-<script src="loaders.js?v=20261230-5"></script>
-<script src="app.js?v=20261230-5"></script>
-<script src="updated.js?v=20261230-5"></script>
+<script src="config.js?v=20261230-6"></script>
+<script src="dash.js?v=20261230-6"></script>
+<script src="loaders.js?v=20261230-6"></script>
+<script src="app.js?v=20261230-6"></script>
+<script src="updated.js?v=20261230-6"></script>
 <script>
 dash.draw('errors', (el) => {
   const msgs = [];
-  for (const [id, name] of [['so_summary', 'SO totals'], ['space', 'Space Occupancy'], ['opname', 'Opname History'], ['inventory', 'Nilai Persediaan'], ['inout', 'In-Out Weekly'], ['so_waiting', 'SO list']]) {
+  for (const [id, name] of [['so_summary', 'SO totals'], ['space', 'Space Occupancy'], ['opname', 'Opname History'], ['inventory', 'Nilai Persediaan'], ['inout', 'In-Out Weekly'], ['weekly', 'Weekly Report'], ['so_waiting', 'SO list']]) {
     const d = dash.data(id);
     if (d.status === 'missing') msgs.push(name + ': the published sheet link is not set yet (config.js).');
     else if (d.status === 'error') msgs.push(name + ': ' + d.message);

@@ -24,11 +24,14 @@ window.wrhFile = (function () {
     return rows;
   }
 
-  async function openXlsx(bytes) {
+  const unxml = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d)).replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/&amp;/g, '&');
+
+  // Excel and PowerPoint files are both zip files. read gives a file inside as text, readBytes as bytes.
+  function openZip(bytes) {
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let eocd = -1;
     for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 70000); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
-    if (eocd < 0) throw new Error('The Excel file could not be opened.');
+    if (eocd < 0) throw new Error('The file from Google could not be opened.');
     const total = dv.getUint16(eocd + 10, true);
     let p = dv.getUint32(eocd + 16, true);
     const entries = {};
@@ -43,18 +46,23 @@ window.wrhFile = (function () {
       entries[name] = {method, csize, off};
       p += 46 + nlen + xlen + clen;
     }
-    const readEntry = async (name) => {
+    const readBytes = async (name) => {
       const e = entries[name];
       if (!e) return null;
       const lnlen = dv.getUint16(e.off + 26, true);
       const lxlen = dv.getUint16(e.off + 28, true);
       const start = e.off + 30 + lnlen + lxlen;
       const raw = bytes.subarray(start, start + e.csize);
-      if (e.method === 0) return td.decode(raw);
+      if (e.method === 0) return raw;
       const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      return await new Response(stream).text();
+      return new Uint8Array(await new Response(stream).arrayBuffer());
     };
-    const unxml = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d)).replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/&amp;/g, '&');
+    const read = async (name) => { const b = await readBytes(name); return b && td.decode(b); };
+    return {read, readBytes};
+  }
+
+  async function openXlsx(bytes) {
+    const readEntry = openZip(bytes).read;
     const wbXml = await readEntry('xl/workbook.xml');
     const relXml = await readEntry('xl/_rels/workbook.xml.rels');
     if (!wbXml || !relXml) throw new Error('The Excel file has no workbook inside.');
@@ -108,7 +116,7 @@ window.wrhFile = (function () {
     return {sheetNames, readSheet};
   }
 
-  return {td, isZip, parseCsv, openXlsx};
+  return {td, isZip, parseCsv, unxml, openZip, openXlsx};
 })();
 
 // ---------- Section 1: SOs waiting (Source Transit) ----------
@@ -331,6 +339,82 @@ dash.loader('inout', {
       }
     }
     if (!out.length) throw new Error('No goods in or out were found in the In-Out Weekly tab.');
+    return {rows: out};
+  },
+});
+
+// ---------- Section 6: Weekly Report (Google Slides, read as a PowerPoint file) ----------
+// The graphs in the slides are pictures, so they are shown as they are. Slides without a graph give their table.
+dash.loader('weekly', {
+  description: 'Takes the graph (or the table) of the slides listed in weeklySlides, plus the period of each week.',
+  fn: async ({bytes}) => {
+    const F = window.wrhFile, cfg = window.WRH_CONFIG;
+    if (!F.isZip(bytes)) throw new Error('The Weekly Report link must give the slides as Microsoft PowerPoint (.pptx).');
+    const zip = F.openZip(bytes);
+    const relsOf = async (file) => {
+      const out = {};
+      for (const m of ((await zip.read(file)) || '').matchAll(/<Relationship\b[^>]*>/g)) {
+        const at = (n) => (m[0].match(new RegExp('\\b' + n + '="([^"]+)"')) || [])[1];
+        out[at('Id')] = at('Target').replace(/^(\.\.\/|\/ppt\/)/, '');
+      }
+      return out;
+    };
+    const order = ((await zip.read('ppt/presentation.xml')) || '').match(/<p:sldId\b[^>]*>/g) || [];
+    const deck = await relsOf('ppt/_rels/presentation.xml.rels');
+    if (!order.length) throw new Error('No slides were found in the Weekly Report.');
+    const texts = (xml) => [...xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>/g)]
+      .map((p) => F.unxml([...p[1].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('')).replace(/\s+/g, ' ').trim())
+      .filter((t) => t && t !== '‹#›');
+    const open = async (n) => {
+      const file = order[n - 1] && deck[(order[n - 1].match(/\br:id="([^"]+)"/) || [])[1]];
+      if (!file) return null;
+      return {xml: await zip.read('ppt/' + file), rels: await relsOf('ppt/' + file.replace('slides/', 'slides/_rels/') + '.rels')};
+    };
+
+    const wanted = Object.keys(cfg.weeklySlides).map(Number);
+    const slides = await Promise.all(order.map((_, i) => open(i + 1)));
+    // The side photo and the logo are on many slides; a graph is on one only.
+    const pics = slides.map((s) => [...s.xml.matchAll(/<p:pic>[\s\S]*?<\/p:pic>/g)].map((m) => s.rels[(m[0].match(/r:embed="([^"]+)"/) || [])[1]]).filter(Boolean));
+    const uses = {};
+    pics.forEach((p) => new Set(p).forEach((f) => { uses[f] = (uses[f] || 0) + 1; }));
+
+    const all = slides.flatMap((s) => texts(s.xml));
+    const cover = texts(slides[0].xml);
+    const out = [{
+      key: 'info', kind: 'info', week: cover.find((t) => /week/i.test(t)) || cover[cover.length - 1] || '',
+      periods: [...new Set(all.map((t) => /^>?\s*(Week-\d+)\s*\((.+)\)$/i.exec(t)).filter(Boolean).map((m) => m[1] + ': ' + m[2].replace(/\s*-\s*/, ' - ')))],
+    }];
+    for (const n of wanted) {
+      const s = slides[n - 1];
+      if (!s) { out.push({key: 'slide ' + n, kind: 'slide', slide: n, title: 'Slide ' + n, target: [], images: [], stats: [], notes: []}); continue; }
+      const own = texts(s.xml.replace(/<a:tbl>[\s\S]*?<\/a:tbl>/g, ''));
+      const images = [];
+      for (const f of pics[n - 1].filter((p) => uses[p] === 1)) {
+        const b = await zip.readBytes('ppt/' + f);
+        const type = {png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif'}[f.split('.').pop().toLowerCase()];
+        if (!b || !type) continue;
+        let bin = '';
+        for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192));
+        images.push('data:image/' + type + ';base64,' + btoa(bin));
+      }
+      // Table: one value per column, except the last two columns, which are a list of names and values.
+      const rows = [...s.xml.matchAll(/<a:tr\b[\s\S]*?<\/a:tr>/g)].map((r) => [...r[0].matchAll(/<a:tc\b[^>]*?(?:\/>|>[\s\S]*?<\/a:tc>)/g)].map((c) => texts(c[0]).join(' ')));
+      const stats = [], notes = [];
+      if (rows.length > 1 && rows[0].length > 2) {
+        const last = rows[0].length - 1, body = rows.slice(1);
+        for (let c = 0; c < last - 1; c++) stats.push({label: rows[0][c], value: (body.find((r) => r[c]) || [])[c] || '—'});
+        for (const r of body) {
+          if (r[last - 1] && r[last]) stats.push({label: r[last - 1], value: r[last]});
+          else if (r[last - 1]) notes.push(r[last - 1]);
+        }
+      }
+      const target = own.find((t) => /^target\s*:/i.test(t));
+      out.push({
+        key: 'slide ' + n, kind: 'slide', slide: n, title: own.find((t) => t !== target) || 'Slide ' + n,
+        target: target ? target.replace(/^target\s*:\s*/i, '').split(' ') : [], images, stats, notes,
+      });
+    }
+    if (!out.some((r) => r.kind === 'slide' && (r.images.length || r.stats.length))) throw new Error('No graphs were found in the Weekly Report slides.');
     return {rows: out};
   },
 });

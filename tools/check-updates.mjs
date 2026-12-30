@@ -1,6 +1,6 @@
 // Notes when the data of each section last changed. Run by .github/workflows/last-updated.yml.
 // Usage: node tools/check-updates.mjs <last-updated.json>
-// Test with local files: DATA_FILE=a.xlsx LIST_FILE=b.xlsx CBM_FILE=c.xlsx node tools/check-updates.mjs out.json
+// Test with local files: DATA_FILE=a.xlsx LIST_FILE=b.xlsx CBM_FILE=c.xlsx SLIDES_FILE=d.pptx node tools/check-updates.mjs out.json
 import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
@@ -24,7 +24,7 @@ run('loaders.js'); run('updated.js');
 const {SECTIONS, fingerprint} = globalThis.wrhUpdated;
 
 const cfg = globalThis.WRH_CONFIG;
-const local = {[cfg.dataUrl]: process.env.DATA_FILE, [cfg.soListUrl]: process.env.LIST_FILE, [cfg.cbmUrl]: process.env.CBM_FILE};
+const local = {[cfg.dataUrl]: process.env.DATA_FILE, [cfg.soListUrl]: process.env.LIST_FILE, [cfg.cbmUrl]: process.env.CBM_FILE, [cfg.weeklyUrl]: process.env.SLIDES_FILE};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function download(url) {
   if (local[url]) return new Uint8Array(readFileSync(local[url]));

@@ -16,6 +16,7 @@
     inventory: qs.get('data') || cfg.dataUrl || '',
     inout: qs.get('data') || cfg.dataUrl || '',
     cbm: qs.get('cbm') || cfg.cbmUrl || '',
+    weekly: qs.get('slides') || cfg.weeklyUrl || '',
     so_waiting: qs.get('list') || cfg.soListUrl || '',
   };
 
