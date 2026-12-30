@@ -257,3 +257,26 @@ dash.loader('opname', {
     return {rows: out};
   },
 });
+
+// ---------- Section 4: Nilai Persediaan (Nilai Persediaan tab of Warehouse Dashboard) ----------
+dash.loader('inventory', {
+  description: 'Reads the Nilai Persediaan tab: a date in column A and the inventory value in Rupiah in column B.',
+  fn: async ({bytes}) => {
+    const F = window.wrhFile;
+    if (!F.isZip(bytes)) throw new Error('The Warehouse Dashboard link must give the whole sheet as Microsoft Excel (.xlsx).');
+    const wb = await F.openXlsx(bytes);
+    const name = wb.sheetNames.find((n) => n.trim().toLowerCase() === 'nilai persediaan') || 'Nilai Persediaan';
+    const grid = await wb.readSheet(name, [0, 1]);
+    const out = Object.values(grid)
+      .filter((r) => typeof r[0] === 'number' && r[0] > 20000 && r[0] < 80000 && typeof r[1] === 'number' && isFinite(r[1]))
+      .map((r) => ({date: new Date(Math.floor(r[0] - 25569) * 86400000).toISOString().slice(0, 10), value: r[1]}))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (!out.length) throw new Error('No dates with a value were found in the Nilai Persediaan tab.');
+    out.forEach((r, i) => {
+      const prev = out[i - 1];
+      r.change = prev ? r.value - prev.value : null;
+      r.pct = prev && prev.value ? (r.change / prev.value) * 100 : null;
+    });
+    return {rows: out};
+  },
+});

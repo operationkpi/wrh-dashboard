@@ -12,6 +12,7 @@
     so_summary: qs.get('data') || cfg.dataUrl || '',
     space: qs.get('data') || cfg.dataUrl || '',
     opname: qs.get('data') || cfg.dataUrl || '',
+    inventory: qs.get('data') || cfg.dataUrl || '',
     so_waiting: qs.get('list') || cfg.soListUrl || '',
   };
 

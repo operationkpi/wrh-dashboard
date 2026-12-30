@@ -1,13 +1,13 @@
 # WRH Dashboard
 
-Static dashboard (GitHub Pages) for the warehouse: SO Breakdown, Space Occupancy and Opname History.
+Static dashboard (GitHub Pages) for the warehouse: SO Breakdown, Space Occupancy, Opname History and Nilai Persediaan.
 It reads its Google Sheets straight from Google, every 5 minutes and on Refresh.
 
 ## Sheets
 
 Set in `config.js`, both shared as **Anyone with the link can view** and read as whole Excel files:
 
-- **Warehouse Dashboard** (`dataUrl`): `SO Breakdown` tab for the SO totals, `CBM` tab for Space Occupancy, `Opname` tab for Opname History.
+- **Warehouse Dashboard** (`dataUrl`): `SO Breakdown` tab for the SO totals, `CBM` tab for Space Occupancy, `Opname` tab for Opname History, `Nilai Persediaan` tab for the inventory value per date.
 - **WRH - Dashboard** (`soListUrl`): `Source Transit` tab, for the list of SOs and the per-gudang counts.
 
 To try other links without editing: `index.html?data=<link 1>&list=<link 2>`.

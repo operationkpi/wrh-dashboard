@@ -1,6 +1,6 @@
 // Google Sheets the page reads, shared as "Anyone with the link can view".
 // dataUrl:   "Warehouse Dashboard" sheet as Excel: SO Breakdown tab (SO totals), CBM tab (space occupancy)
-//            and Opname tab (stock count history).
+//            Opname tab (stock count history) and Nilai Persediaan tab (inventory value per date).
 // soListUrl: old "WRH - Dashboard" sheet as Excel. Only its Source Transit tab is used, for the list of SOs
 //            behind each total and the per-gudang counts, because the new sheet holds totals only.
 window.WRH_CONFIG = {

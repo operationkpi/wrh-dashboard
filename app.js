@@ -72,7 +72,7 @@ document.querySelectorAll('#wrh-q').forEach((inp) => {
   inp.addEventListener('input', () => { window.wrh.q = inp.value; dash.draw('detail_rows'); dash.draw('detail_title'); });
 });
 wrhMarkSelected();
-const WRH_SETS = ['so_summary', 'space', 'opname', 'so_waiting'];
+const WRH_SETS = ['so_summary', 'space', 'opname', 'inventory', 'so_waiting'];
 function wrhRefreshAll() { WRH_SETS.forEach((id) => dash.refresh(id)); }
 document.querySelectorAll('#wrh-refresh').forEach((btn) => {
   btn.addEventListener('click', wrhRefreshAll);
@@ -295,11 +295,12 @@ function wrhOpen(id, scroll) {
     b.classList.toggle('is-on', on);
     b.setAttribute('aria-expanded', on ? 'true' : 'false');
   });
+  if (id === 'sec-inventory') dash.draw('inv_chart'); // its width is only known once the section shows
   if (window.dash && dash.setLink) dash.setLink(id);
   if (scroll) { const el = document.getElementById(id); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 }
 document.querySelectorAll('.wrh [data-open]').forEach((b) => b.addEventListener('click', () => wrhOpen(b.dataset.open, true)));
-wrhOpen(['sec-space', 'sec-opname'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
+wrhOpen(['sec-space', 'sec-opname', 'sec-inventory'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
 
 dash.draw('space_mini', (el) => {
   const d = dash.data('space');
@@ -526,4 +527,111 @@ dash.draw('opname_rows', (tb) => {
     c(O.rp(r.price), 'num muted');
     c(O.rp(r.value), 'num wrh-rp' + O.tone(r.value));
   }
+});
+
+// Section 4: Nilai Persediaan
+window.wrhInv = {
+  rows: () => { const d = dash.data('inventory'); return d.status === 'ok' ? d.data : null; },
+  last: () => { const r = window.wrhInv.rows(); return r ? r[r.length - 1] : null; },
+  short: (n) => 'Rp' + (n / 1e9).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' miliar',
+  signed: (n) => (Math.round(n) > 0 ? '+' : '') + window.wrhOpname.rp(n),
+  pct: (n) => (n > 0 ? '+' : '') + n.toLocaleString('id-ID', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + '%',
+};
+dash.draw('inv_short', (el) => { const r = window.wrhInv.last(); el.textContent = r ? window.wrhInv.short(r.value) : '—'; });
+dash.draw('inv_full', (el) => { const r = window.wrhInv.last(); el.textContent = r ? window.wrhOpname.rp(r.value) : '—'; });
+dash.draw('inv_date', (el) => { const r = window.wrhInv.last(); el.textContent = r ? window.wrh.date(r.date) : '—'; });
+dash.draw('inv_change', (el) => {
+  const rows = window.wrhInv.rows(), r = window.wrhInv.last();
+  if (!r) { el.textContent = '—'; return; }
+  el.textContent = r.change == null ? 'First date in the sheet'
+    : window.wrhInv.signed(r.change) + (r.pct == null ? '' : ' (' + window.wrhInv.pct(r.pct) + ')') + ' since ' + window.wrh.date(rows[rows.length - 2].date);
+});
+dash.draw('inv_mini', (el) => {
+  el.replaceChildren();
+  for (const x of (window.wrhInv.rows() || []).slice(-5).reverse()) {
+    const r = document.createElement('span'); r.className = 'r';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = window.wrh.date(x.date);
+    const b = document.createElement('b'); b.textContent = window.wrhOpname.rp(x.value);
+    r.append(nm, b); el.append(r);
+  }
+});
+dash.draw('inv_rows', (tb) => {
+  const d = dash.data('inventory');
+  tb.replaceChildren();
+  if (d.status !== 'ok') {
+    const td = tb.insertRow().insertCell(); td.colSpan = 4; td.className = 'wrh-empty';
+    td.textContent = d.status === 'loading' ? 'Loading inventory value…' : 'The Nilai Persediaan tab did not load.';
+    return;
+  }
+  for (const r of d.data.slice().reverse()) {
+    const tr = tb.insertRow();
+    const c = (t, cls) => { const td = tr.insertCell(); td.className = cls; td.textContent = t; };
+    c(window.wrh.date(r.date), 'mono');
+    c(window.wrhOpname.rp(r.value), 'num');
+    c(r.change == null ? '—' : window.wrhInv.signed(r.change), 'num');
+    c(r.pct == null ? '—' : window.wrhInv.pct(r.pct), 'num');
+  }
+});
+// Line over real time, so uneven gaps between dates stay visible.
+dash.draw('inv_chart', (el) => {
+  const rows = window.wrhInv.rows();
+  const W = el.clientWidth;
+  if (!rows) { el.textContent = dash.data('inventory').status === 'loading' ? 'Loading inventory value…' : 'The Nilai Persediaan tab did not load.'; return; }
+  if (!W) return;
+  el.replaceChildren();
+  const H = 280, L = 52, R = 24, T = 30, B = 32;
+  const svgEl = (tag, at, text) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in at) n.setAttribute(k, at[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const svg = svgEl('svg', {width: W, height: H, role: 'img', 'aria-label': 'Inventory value per date, in miliar Rupiah. The table below has every value.'});
+  const t = rows.map((r) => Date.parse(r.date)), v = rows.map((r) => r.value / 1e9);
+  const lo = Math.min(...v), hi = Math.max(...v);
+  const raw = ((hi - lo) || Math.abs(hi) || 1) / 3, p10 = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * p10).find((s) => s >= raw);
+  // The newest value is written under the line when the line falls to it, above it otherwise.
+  const last = v.length - 1, falls = last > 0 && v[last] < v[last - 1];
+  let y0 = Math.floor(lo / step) * step;
+  if (falls && v[last] - y0 < step / 2) y0 -= step;
+  const y1 = Math.max(Math.ceil(hi / step) * step, y0 + step);
+  const dp = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  const x = (i) => (t[0] === t[t.length - 1] ? (L + W - R) / 2 : L + 14 + ((t[i] - t[0]) / (t[t.length - 1] - t[0])) * (W - L - R - 28));
+  const y = (n) => H - B - ((n - y0) / (y1 - y0)) * (H - T - B);
+  for (let k = 0; k <= Math.round((y1 - y0) / step); k++) {
+    const n = y0 + k * step;
+    svg.append(svgEl('line', {x1: L, x2: W - R, y1: y(n), y2: y(n), class: 'grid'}));
+    svg.append(svgEl('text', {x: L - 10, y: y(n) + 4, 'text-anchor': 'end'}, n.toLocaleString('id-ID', {minimumFractionDigits: dp, maximumFractionDigits: dp})));
+  }
+  // Date labels from the newest back, dropping any that would touch the next one.
+  let edge = Infinity;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (x(i) + 26 > edge) continue;
+    svg.append(svgEl('text', {x: x(i), y: H - 10, 'text-anchor': 'middle'}, window.wrh.date(rows[i].date).slice(0, 6)));
+    edge = x(i) - 26;
+  }
+  const cross = svgEl('line', {y1: T, y2: H - B, class: 'cross', visibility: 'hidden'});
+  svg.append(cross, svgEl('path', {d: v.map((n, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(n)).join(''), class: 'line'}));
+  const dots = v.map((n, i) => { const c = svgEl('circle', {cx: x(i), cy: y(n), r: rows.length > 40 && i < rows.length - 1 ? 0 : 5, class: 'dot'}); svg.append(c); return c; });
+  svg.append(svgEl('text', {x: x(last) + 8, y: y(v[last]) + (falls ? 22 : -12), 'text-anchor': 'end', class: 'end'}, window.wrhInv.short(rows[last].value)));
+  const tip = document.createElement('div'); tip.className = 'wrh-tip'; tip.hidden = true;
+  el.append(svg, tip);
+  const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dots.forEach((c) => c.classList.remove('is-on')); };
+  const show = (ev) => {
+    const px = ev.clientX - svg.getBoundingClientRect().left;
+    let i = 0;
+    rows.forEach((_, k) => { if (Math.abs(x(k) - px) < Math.abs(x(i) - px)) i = k; });
+    dots.forEach((c, k) => c.classList.toggle('is-on', k === i));
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+    const b = document.createElement('b'); b.textContent = window.wrhOpname.rp(rows[i].value);
+    const s = document.createElement('span'); s.textContent = window.wrh.date(rows[i].date) + (rows[i].pct == null ? '' : ' · ' + window.wrhInv.pct(rows[i].pct));
+    tip.replaceChildren(b, s); tip.hidden = false;
+    const w = tip.offsetWidth;
+    tip.style.left = (x(i) + 14 + w > W ? Math.max(0, x(i) - 14 - w) : x(i) + 14) + 'px';
+    tip.style.top = Math.min(y(v[i]) + 10, H - B - tip.offsetHeight) + 'px';
+  };
+  svg.addEventListener('pointermove', show);
+  svg.addEventListener('pointerdown', show);
+  svg.addEventListener('pointerleave', hide);
 });
