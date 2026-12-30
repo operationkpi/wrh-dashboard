@@ -1,5 +1,5 @@
 {
-  "code": "5600e71858e0b45fff531ae0",
+  "code": "cce1bfda21e76ee8e618b1d9",
   "sets": {
     "so_summary": {
       "hash": "2ccccb421b5d6aa48965b691",
@@ -29,6 +29,11 @@
     "inout": {
       "hash": "76a450d495a0cc32516de729",
       "since": "2026-12-30T08:37:20.501Z",
+      "changed": false
+    },
+    "weekly": {
+      "hash": "4648a2b96a264e5d96ba8795",
+      "since": "2026-12-30T10:29:45.557Z",
       "changed": false
     }
   }
