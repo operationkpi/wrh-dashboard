@@ -18,15 +18,15 @@ dash.calc('by_category', {
   fn: (rows) => ['Ch Jantho', 'Ch SBG', 'Ch PDJ', 'Ch SGL', 'Ch MBO', 'HORECA', 'MT/GT/KIOS']
     .map((category) => ({category, n: (rows.find((r) => r.label === category) || {n: null}).n})),
 });
-// Counted from the SO list: the SO Breakdown tab has one "CT III" row, while the data uses CT IIIA and CT IIIB.
+// Counted from the SO list, with CS IIA/IIB and CT IIIA/IIIB merged (wrhStore in loaders.js).
 dash.calc('by_gudang', {
   inputs: ['so_waiting'],
   title: 'Ready to process by gudang',
   description: 'SO Yang Bisa Diproses (approved, no close request) counted by Gudang.',
   fn: (so) => {
     const ready = so.filter((r) => String(r.approved).toUpperCase() === 'TRUE' && r.req_close !== 'Req Close');
-    const list = ['CS I', 'CS IIA (Horeca)', 'CS IIB (Kanzler)', 'CT I', 'CT IIIA', 'CT IIIB', 'CT IV', 'CT V', 'DRIED', 'YPT'];
-    return list.map((gudang) => ({gudang, n: ready.filter((r) => r.gudang === gudang).length}));
+    const list = ['CS I', 'CS II', 'CT I', 'CT III', 'CT IV', 'CT V', 'DRIED', 'YPT'];
+    return list.map((gudang) => ({gudang, n: ready.filter((r) => window.wrhStore(r.gudang) === gudang).length}));
   },
 });
 
@@ -36,7 +36,7 @@ window.wrh.rule = (r, sel) => {
   const rc = r.req_close === 'Req Close';
   const inList = r.in_so_list === 'Ada';
   if (sel.pick === 'category') return approved && !rc && r.category === sel.k;
-  if (sel.pick === 'gudang') return approved && !rc && r.gudang === sel.k;
+  if (sel.pick === 'gudang') return approved && !rc && window.wrhStore(r.gudang) === sel.k;
   switch (sel.k) {
     case 'waiting': return true;
     case 'req_close': return rc;
@@ -367,11 +367,11 @@ dash.calc('opname_sessions', {
 });
 
 window.wrhOpname = {sel: null, result: 'all', q: '', storage: '', month: ''};
-// Storage name out of a Code: "04 CS II 2 - JUL" is CS II, "21 CTIIIA - DES" is CT IIIA, "12 Kanz 4th - OCT" is KANZ.
+// Storage name out of a Code: "04 CS II 2 - JUL" is CS II, "21 CTIIIA - DES" is CT III, "12 Kanz 4th - OCT" is KANZ.
 window.wrhOpname.storage_of = (code) => {
   const name = code.replace(/^\d+\s*/, '').replace(/\s*-\s*[A-Za-z]{3,}(\s*\d+)?\s*$/, '').toUpperCase();
   const m = /^(CS|CT)\s*([IV]+)\s*([AB])?(?![A-Z])/.exec(name);
-  if (m) return m[1] + ' ' + m[2] + (m[3] || '');
+  if (m) return window.wrhStore(m[1] + ' ' + m[2] + (m[3] || ''));
   return name.replace(/\s+\d+(ST|ND|RD|TH)?$/, '').trim() || code;
 };
 window.wrhOpname.month_of = (s) => s.to.slice(0, 7);

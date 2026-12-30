@@ -119,6 +119,9 @@ window.wrhFile = (function () {
   return {td, isZip, parseCsv, unxml, openZip, openXlsx};
 })();
 
+// CS IIA and CS IIB are shown as one storage, CS II. CT IIIA and CT IIIB are shown as CT III.
+window.wrhStore = (name) => String(name == null ? '' : name).trim().replace(/^(CS II|CT III)\s*[AB]\b.*$/i, '$1');
+
 // ---------- Section 1: SOs waiting (Source Transit) ----------
 dash.loader('so_waiting', {
   description: 'Reads the Source Transit tab (published CSV, or the Excel file of the whole sheet) and keeps SOs with status Menunggu diproses.',
@@ -209,23 +212,36 @@ dash.loader('space', {
     const r3 = (v) => Math.round(v * 1000) / 1000;
     const r1 = (v) => Math.round(v * 10) / 10;
     const lines = Object.keys(grid).map(Number).sort((a, b) => a - b).map((n) => grid[n]);
+    const storeRow = (key, kind, storage, {u, cap, brands}) => ({key, kind, storage, item: '', used_m3: r3(u), capacity_m3: r3(cap), pct: r1((u / cap) * 100), share_pct: null, qty: null, unit: '', multi: '', brands: brands.join(', ')});
 
     const used = {};
+    const stores = new Map(), items = new Map();
     const out = [];
     for (const r of lines) {
       const name = str(r[NAME]), u = num(r[USED]), cap = num(r[CAP]);
       if (!name || u == null || !cap) continue;
       const overall = /^overall/i.test(name);
-      const row = {key: overall ? 'overall' : 'storage|' + name, kind: overall ? 'overall' : 'storage', storage: name, item: '', used_m3: r3(u), capacity_m3: r3(cap), pct: r1((u / cap) * 100), share_pct: null, qty: null, unit: '', multi: '', brands: BRANDS.map((c) => str(r[c])).filter(Boolean).join(', ')};
-      if (overall) out.unshift(row);
-      else { used[name] = u; out.push(row); }
+      const brands = BRANDS.map((c) => str(r[c])).filter(Boolean);
+      if (overall) { out.push(storeRow('overall', 'overall', name, {u, cap, brands})); continue; }
+      const store = window.wrhStore(name);
+      const s = stores.get(store) || {u: 0, cap: 0, brands: []};
+      s.u += u; s.cap += cap; s.brands.push(...brands);
+      stores.set(store, s);
+      used[store] = s.u;
     }
+    for (const [store, s] of stores) out.push(storeRow('storage|' + store, 'storage', store, s));
     if (!Object.keys(used).length) throw new Error('No storage was found in the CBM tab.');
     for (const r of lines) {
-      const store = str(r[STORE]), item = str(r[ITEM]), cbm = num(r[CBM]);
+      const store = window.wrhStore(r[STORE]), item = str(r[ITEM]), cbm = num(r[CBM]);
       if (!item || !(store in used) || cbm == null || cbm <= 0) continue;
-      const qty = num(r[QTY]);
-      out.push({key: store + '|' + item, kind: 'item', storage: store, item, used_m3: r3(cbm), capacity_m3: null, pct: null, share_pct: used[store] > 0 ? r1((cbm / used[store]) * 100) : null, qty, unit: str(r[UNIT]), multi: window.wrhMulti(item, qty), brands: ''});
+      // The same item in both halves of a merged storage is one line.
+      const key = store + '|' + item + '|' + str(r[UNIT]);
+      const qty = num(r[QTY]), it = items.get(key);
+      if (it) { it.cbm += cbm; it.qty = it.qty == null || qty == null ? null : it.qty + qty; }
+      else items.set(key, {store, item, cbm, qty, unit: str(r[UNIT])});
+    }
+    for (const [key, {store, item, cbm, qty, unit}] of items) {
+      out.push({key, kind: 'item', storage: store, item, used_m3: r3(cbm), capacity_m3: null, pct: null, share_pct: used[store] > 0 ? r1((cbm / used[store]) * 100) : null, qty, unit, multi: window.wrhMulti(item, qty), brands: ''});
     }
     return {rows: out};
   },
