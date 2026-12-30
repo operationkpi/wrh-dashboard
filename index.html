@@ -212,12 +212,31 @@
   .wrh-ov[data-open="sec-inout"] { grid-area: inout; }
   .wrh-ov[data-open="sec-weekly"] { grid-area: weekly; }
 }
+/* Computers: header and all six cards fit one screen at 100% zoom. Sizes follow the window height (vh), and the cards
+   grow to fill a taller screen. min-height, so a very low window scrolls instead of cutting anything off. */
 @media (min-width: 1080px) {
-  .wrh-overview { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "so so space space opname opname" "inventory inventory space space opname opname" "inout inout inout weekly weekly weekly"; }
+  .wrh { --g: clamp(8px, 1.6vh, 18px); --pad: clamp(8px, 1.7vh, 20px); --logo: clamp(40px, 7.5vh, 84px); --t: clamp(11.5px, 1.65vh, 15px); --s: clamp(10.5px, 1.35vh, 12.5px); padding-top: var(--g); gap: var(--g); }
+  .wrh-head { padding: calc(var(--pad) * .7) 20px; }
+  .wrh-logo { height: var(--logo); }
+  .wrh-head h1 { font-size: clamp(18px, 3vh, 30px); line-height: 1.2; }
+  .wrh-head p { margin-top: 2px; font-size: clamp(11.5px, 1.5vh, 14px); line-height: 1.3; }
+  .wrh-overview { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "so so space space opname opname" "inventory inventory space space opname opname" "inout inout inout weekly weekly weekly"; gap: var(--g);
+    min-height: calc(100vh - var(--g) * 3 - var(--logo) - var(--pad) * 1.4 - 2px); }
+  .wrh-ov { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "hd hd" "hero hero" "mini mini" "foot upd"; gap: calc(var(--pad) * .6) 12px; padding: var(--pad) 18px; border-radius: 18px; align-content: stretch; }
+  .wrh-ov .hd { grid-area: hd; line-height: 1.3; font-size: clamp(13px, 1.9vh, 17px); }
+  .wrh-ov .hd .wrh-secn { width: clamp(20px, 3.2vh, 30px); height: clamp(20px, 3.2vh, 30px); border-radius: 8px; font-size: clamp(11px, 1.6vh, 14px); }
+  .wrh-ov .hero { grid-area: hero; gap: 0 10px; }
+  .wrh-ov .hero .num { font-size: clamp(24px, 4.6vh, 48px); }
+  .wrh-ov .hero .num.money { font-size: clamp(22px, 3.8vh, 40px); }
+  .wrh-ov .hero .cap { font-size: var(--t); line-height: 1.35; }
+  .wrh-ov .wrh-mini { grid-area: mini; gap: clamp(3px, .6vh, 6px); grid-auto-rows: minmax(min-content, 1fr); }
+  .wrh-ov .wrh-mini .r { font-size: var(--t); line-height: 1.3; padding: clamp(2px, .5vh, 7px) 10px; border-radius: 8px; }
+  .wrh-ov .wrh-foot { grid-area: foot; font-size: var(--s); line-height: 1.3; }
+  .wrh-ov .wrh-upd { grid-area: upd; margin: 0; align-self: end; justify-self: end; text-align: right; font-size: var(--s); line-height: 1.3; }
   .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .wrh-mini { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 10px; }
-  .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .r { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 4px; padding: 12px 14px; }
+  .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .r { padding-block: clamp(4px, 1vh, 14px); }
   .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .r .nm { white-space: normal; }
-  .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .r b { font-size: 18px; line-height: 1.2; }
+  .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .r b { font-size: clamp(13px, 2vh, 20px); }
 }
 .wrh-foot { color: var(--w-muted); font-size: 11.5px; }
 @media (max-width: 520px) { .wrh { padding-top: 20px; } .wrh-head { padding: 16px; } .wrh-brand { gap: 14px; } .wrh-logo { height: 84px; } .wrh-tile { padding: 16px; border-radius: 18px; } }
@@ -554,11 +573,11 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
   <p class="wrh-foot">Graphs from the "Warehouse Performance Dashboard" Google Slides.</p>
   </section>
 </div>
-<script src="config.js?v=20261230-7"></script>
-<script src="dash.js?v=20261230-7"></script>
-<script src="loaders.js?v=20261230-7"></script>
-<script src="app.js?v=20261230-7"></script>
-<script src="updated.js?v=20261230-7"></script>
+<script src="config.js?v=20261230-8"></script>
+<script src="dash.js?v=20261230-8"></script>
+<script src="loaders.js?v=20261230-8"></script>
+<script src="app.js?v=20261230-8"></script>
+<script src="updated.js?v=20261230-8"></script>
 <script>
 dash.draw('errors', (el) => {
   const msgs = [];

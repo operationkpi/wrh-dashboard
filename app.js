@@ -298,11 +298,13 @@ function wrhOpen(id, scroll) {
     b.setAttribute('aria-expanded', on ? 'true' : 'false');
   });
   if (id === 'sec-inventory') dash.draw('inv_chart'); // its width is only known once the section shows
-  if (window.dash && dash.setLink) dash.setLink(id);
+  // Only after a click: a link set while the page loads makes the browser jump past the cards.
+  if (scroll) dash.setLink(id);
   if (scroll) { const el = document.getElementById(id); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 }
 document.querySelectorAll('.wrh [data-open]').forEach((b) => b.addEventListener('click', () => wrhOpen(b.dataset.open, true)));
 wrhOpen(['sec-space', 'sec-opname', 'sec-inventory', 'sec-inout', 'sec-weekly'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
+if (location.hash === '#sec-so') history.replaceState(null, '', location.pathname + location.search); // the first section is open anyway: start at the cards
 
 dash.draw('space_mini', (el) => {
   const d = dash.data('space');
