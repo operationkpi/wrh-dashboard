@@ -280,3 +280,57 @@ dash.loader('inventory', {
     return {rows: out};
   },
 });
+
+// ---------- Section 5: In-Out Weekly (In-Out Weekly tab of Warehouse Dashboard) ----------
+// m³ per unit comes from the CBM Barang tab, matched on item name and unit.
+dash.loader('inout', {
+  description: 'Reads the In-Out Weekly tab: goods in (columns A-M) and out (columns O-AA). Volume = quantity × m³ per unit.',
+  also: 'cbm',
+  fn: async ({bytes, extra}) => {
+    const F = window.wrhFile, cfg = window.WRH_CONFIG;
+    if (!F.isZip(bytes) || !F.isZip(extra)) throw new Error('The sheet links must give the whole sheet as Microsoft Excel (.xlsx).');
+    const [wb, cb] = await Promise.all([F.openXlsx(bytes), F.openXlsx(extra)]);
+    const norm = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase();
+    const pos = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null);
+
+    const size = {}; // item -> unit -> m³
+    for (const r of Object.values(await cb.readSheet('CBM Barang', [3, 4, 5, 6, 7, 8, 9, 10]))) {
+      const item = norm(r[3]);
+      if (!item) continue;
+      const s = size[item] = size[item] || {};
+      for (const c of [5, 7, 9]) { const u = norm(r[c + 1]); if (u && pos(r[c]) && !s[u]) s[u] = r[c]; }
+      // "8 x 10 x 55 GR" with 80 pcs per carton means 8 boxes of 10.
+      const m = /(\d+) X (\d+) X /.exec(item);
+      if (!s.BOX && s.CTN && m && m[1] * m[2] === r[4]) s.BOX = s.CTN / m[1];
+    }
+    // Items missing there may still have a size next to the stock list.
+    for (const r of Object.values(await wb.readSheet('CBM', [9, 10, 33]))) {
+      const item = norm(r[9]), u = norm(r[10]);
+      if (item && u && pos(r[33])) { const s = size[item] = size[item] || {}; if (!s[u]) s[u] = r[33]; }
+    }
+    const carton = (size[norm(cfg.cartonItem)] || {}).CTN;
+    if (!carton) throw new Error('The carton size of ' + cfg.cartonItem + ' was not found in the CBM Barang tab.');
+
+    const grid = await wb.readSheet('In-Out Weekly', [2, 6, 8, 10, 16, 18, 20, 24]);
+    const out = [];
+    for (const n of Object.keys(grid).map(Number).sort((a, b) => a - b)) {
+      for (const [dir, D, ITEM, QTY, UNIT] of [['in', 2, 6, 8, 10], ['out', 24, 16, 18, 20]]) {
+        const r = grid[n], item = String(r[ITEM] == null ? '' : r[ITEM]).trim(), qty = r[QTY];
+        if (n === 1 || !item || typeof qty !== 'number') continue;
+        const parsed = typeof r[D] === 'number' ? new Date(Math.floor(r[D] - 25569) * 86400000) : window.wrhFmt.parseDate(String(r[D] || ''));
+        if (!parsed) continue;
+        // Weeks run Saturday to Friday, as in the sheet.
+        const week = new Date(parsed.getTime() - ((parsed.getUTCDay() + 1) % 7) * 86400000);
+        const unit = norm(r[UNIT]), per = (size[norm(item)] || {})[unit] || null;
+        out.push({
+          dir, item, qty, unit, date: parsed.toISOString().slice(0, 10), week: week.toISOString().slice(0, 10),
+          m3: per == null ? null : per * qty, carton,
+          // One kg or one pack cannot fill 20 litres: the sheet has a carton's size on a single piece.
+          odd: per != null && per > 0.02 && ['KG', 'PACK', 'PCS'].includes(unit),
+        });
+      }
+    }
+    if (!out.length) throw new Error('No goods in or out were found in the In-Out Weekly tab.');
+    return {rows: out};
+  },
+});

@@ -72,7 +72,7 @@ document.querySelectorAll('#wrh-q').forEach((inp) => {
   inp.addEventListener('input', () => { window.wrh.q = inp.value; dash.draw('detail_rows'); dash.draw('detail_title'); });
 });
 wrhMarkSelected();
-const WRH_SETS = ['so_summary', 'space', 'opname', 'inventory', 'so_waiting'];
+const WRH_SETS = ['so_summary', 'space', 'opname', 'inventory', 'inout', 'so_waiting'];
 function wrhRefreshAll() { WRH_SETS.forEach((id) => dash.refresh(id)); }
 document.querySelectorAll('#wrh-refresh').forEach((btn) => {
   btn.addEventListener('click', wrhRefreshAll);
@@ -300,7 +300,7 @@ function wrhOpen(id, scroll) {
   if (scroll) { const el = document.getElementById(id); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 }
 document.querySelectorAll('.wrh [data-open]').forEach((b) => b.addEventListener('click', () => wrhOpen(b.dataset.open, true)));
-wrhOpen(['sec-space', 'sec-opname', 'sec-inventory'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
+wrhOpen(['sec-space', 'sec-opname', 'sec-inventory', 'sec-inout'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
 
 dash.draw('space_mini', (el) => {
   const d = dash.data('space');
@@ -634,4 +634,133 @@ dash.draw('inv_chart', (el) => {
   svg.addEventListener('pointermove', show);
   svg.addEventListener('pointerdown', show);
   svg.addEventListener('pointerleave', hide);
+});
+
+// Section 5: In-Out Weekly
+window.wrhIO = {
+  week: null, q: '',
+  m3: (n) => n.toLocaleString('id-ID', {minimumFractionDigits: 1, maximumFractionDigits: 1}),
+  m3s: (n) => n.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}),
+  int: (n) => Math.round(n).toLocaleString('id-ID'),
+  plus: (n, f) => (n > 0 ? '+' : '') + f(n),
+};
+dash.calc('inout_weeks', {inputs: ['inout'], fn: (rows) => {
+  const weeks = {};
+  for (const r of rows) {
+    const w = weeks[r.week] = weeks[r.week] || {week: r.week, carton: r.carton, in: 0, out: 0, days: {}, items: {}, missing: {}};
+    const day = w.days[r.date] = w.days[r.date] || {date: r.date, in: 0, out: 0};
+    if (r.m3 == null) {
+      const k = r.item + '|' + r.unit;
+      const m = w.missing[k] = w.missing[k] || {item: r.item, unit: r.unit, in: 0, out: 0};
+      m[r.dir] += r.qty;
+      continue;
+    }
+    const it = w.items[r.item] = w.items[r.item] || {item: r.item, in: 0, out: 0, odd: false};
+    for (const x of [w, day, it]) x[r.dir] += r.m3;
+    it.odd = it.odd || r.odd;
+  }
+  return Object.values(weeks).sort((a, b) => b.week.localeCompare(a.week)).map((w) => {
+    const days = Object.values(w.days).sort((a, b) => a.date.localeCompare(b.date));
+    return {...w, days, from: days[0].date, to: days[days.length - 1].date,
+      items: Object.values(w.items).sort((a, b) => (b.in + b.out) - (a.in + a.out)),
+      missing: Object.values(w.missing).sort((a, b) => a.item.localeCompare(b.item))};
+  });
+}});
+window.wrhIO.all = () => { const d = dash.data('inout_weeks'); return d.status === 'ok' ? d.data : []; };
+window.wrhIO.cur = () => { const a = window.wrhIO.all(); return a.find((w) => w.week === window.wrhIO.week) || a[0] || null; };
+window.wrhIO.label = (w) => window.wrh.date(w.from).slice(0, 6) + ' – ' + window.wrh.date(w.to);
+window.wrhIO.wait = () => (dash.data('inout_weeks').status === 'loading' ? 'Loading In-Out Weekly…' : 'The In-Out Weekly data did not load.');
+
+// data-k: in, out or net. data-u: m3 or ctn. The overview card always shows the newest week.
+dash.draw('io_n', (el) => {
+  const IO = window.wrhIO, w = el.dataset.newest ? IO.all()[0] : IO.cur();
+  if (!w) { el.textContent = '—'; return; }
+  const net = el.dataset.k === 'net', v = net ? w.in - w.out : w[el.dataset.k];
+  const f = el.dataset.u === 'ctn' ? (n) => IO.int(n / w.carton) : IO.m3;
+  el.textContent = net ? IO.plus(v, f) : f(v);
+});
+dash.draw('io_label', (el) => { const w = el.dataset.newest ? window.wrhIO.all()[0] : window.wrhIO.cur(); el.textContent = w ? window.wrhIO.label(w) : '—'; });
+dash.draw('io_net_words', (el) => {
+  const w = window.wrhIO.cur();
+  el.textContent = !w ? '' : w.in > w.out ? 'More came in than went out' : 'More went out than came in';
+});
+dash.draw('io_carton', (el) => {
+  const w = window.wrhIO.cur();
+  el.textContent = w ? '1 CTN = one ' + window.WRH_CONFIG.cartonName + ' carton, ' + w.carton.toLocaleString('id-ID', {maximumFractionDigits: 5}) + ' m³' : '';
+});
+dash.draw('io_week', (el) => {
+  const IO = window.wrhIO, all = IO.all(), w = IO.cur();
+  el.closest('label').hidden = all.length < 2;
+  el.replaceChildren(...all.map((x) => new Option(IO.label(x), x.week, false, x === w)));
+});
+document.querySelectorAll('#wrh-ioweek').forEach((s) => s.addEventListener('change', () => { window.wrhIO.week = s.value; wrhIoDraw(); }));
+document.querySelectorAll('#wrh-ioq').forEach((s) => s.addEventListener('input', () => { window.wrhIO.q = s.value; dash.draw('io_items'); }));
+function wrhIoDraw() { ['io_n', 'io_label', 'io_net_words', 'io_carton', 'io_week', 'io_days', 'io_items', 'io_missing'].forEach((n) => dash.draw(n)); }
+
+function wrhIoBar(value, max, dir, text) {
+  const row = document.createElement('div'); row.className = 'wrh-iobar ' + dir;
+  const bar = document.createElement('i'); bar.style.width = 'calc((100% - 44px) * ' + (max ? value / max : 0) + ')';
+  const n = document.createElement('span'); n.className = 'n'; n.textContent = text;
+  row.append(bar, n);
+  return row;
+}
+function wrhIoEmpty(tb, span, text) {
+  const td = tb.insertRow().insertCell(); td.colSpan = span; td.className = 'wrh-empty'; td.textContent = text;
+}
+dash.draw('io_mini', (el) => {
+  const IO = window.wrhIO, w = IO.all()[0];
+  el.replaceChildren();
+  if (!w) return;
+  for (const [k, name] of [['in', 'In'], ['out', 'Out']]) {
+    const r = document.createElement('span'); r.className = 'r';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name;
+    const b = document.createElement('b'); b.textContent = IO.m3(w[k]) + ' m³ · ' + IO.int(w[k] / w.carton) + ' CTN';
+    r.append(nm, b); el.append(r);
+  }
+});
+dash.draw('io_days', (tb) => {
+  const IO = window.wrhIO, w = IO.cur();
+  tb.replaceChildren();
+  if (!w) { wrhIoEmpty(tb, 5, IO.wait()); return; }
+  const max = Math.max(...w.days.flatMap((d) => [d.in, d.out]));
+  const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  for (const d of w.days) {
+    const tr = tb.insertRow();
+    const c = (t, cls) => { const td = tr.insertCell(); td.className = cls; td.textContent = t; return td; };
+    c(DAY[new Date(d.date).getUTCDay()] + ', ' + window.wrh.date(d.date).slice(0, 6), 'mono');
+    c('', 'bars').append(wrhIoBar(d.in, max, 'in', IO.m3(d.in)), wrhIoBar(d.out, max, 'out', IO.m3(d.out)));
+    c(IO.plus(d.in - d.out, IO.m3), 'num');
+    c(IO.int(d.in / w.carton), 'num');
+    c(IO.int(d.out / w.carton), 'num');
+  }
+});
+dash.draw('io_items', (tb) => {
+  const IO = window.wrhIO, w = IO.cur();
+  tb.replaceChildren();
+  if (!w) { wrhIoEmpty(tb, 5, IO.wait()); return; }
+  const q = IO.q.trim().toLowerCase();
+  const items = w.items.filter((r) => !q || r.item.toLowerCase().includes(q));
+  if (!items.length) { wrhIoEmpty(tb, 5, 'No item matches this search.'); return; }
+  for (const r of items) {
+    const tr = tb.insertRow();
+    const c = (t, cls) => { const td = tr.insertCell(); td.className = cls; td.textContent = t; return td; };
+    const name = c(r.item, 'wrap');
+    if (r.odd) { const t = document.createElement('span'); t.className = 'wrh-tag after'; t.textContent = 'Check size'; name.append(' ', t); }
+    c(r.in ? IO.m3s(r.in) : '—', 'num');
+    c(r.out ? IO.m3s(r.out) : '—', 'num');
+    c(r.in ? IO.m3(r.in / w.carton) : '—', 'num');
+    c(r.out ? IO.m3(r.out / w.carton) : '—', 'num');
+  }
+});
+dash.draw('io_missing', (el) => {
+  const IO = window.wrhIO, w = IO.cur();
+  el.hidden = !w || !w.missing.length;
+  if (el.hidden) return;
+  el.querySelector('summary').textContent = 'Not counted: ' + w.missing.length + ' items without a size in CBM Barang';
+  const q = (n) => n.toLocaleString('id-ID', {maximumFractionDigits: 2});
+  el.querySelector('ul').replaceChildren(...w.missing.map((m) => {
+    const li = document.createElement('li');
+    li.textContent = m.item + ': ' + [m.in && 'in ' + q(m.in), m.out && 'out ' + q(m.out)].filter(Boolean).join(', ') + ' ' + m.unit;
+    return li;
+  }));
 });

@@ -2,6 +2,7 @@
 // Datasets are fetched from the published Google Sheet links in config.js.
 (function () {
   const loaders = {};
+  const also = {}; // a second file a loader needs, by its name in urls
   const calcs = {};
   const draws = {};
   const state = {};
@@ -13,6 +14,8 @@
     space: qs.get('data') || cfg.dataUrl || '',
     opname: qs.get('data') || cfg.dataUrl || '',
     inventory: qs.get('data') || cfg.dataUrl || '',
+    inout: qs.get('data') || cfg.dataUrl || '',
+    cbm: qs.get('cbm') || cfg.cbmUrl || '',
     so_waiting: qs.get('list') || cfg.soListUrl || '',
   };
 
@@ -79,8 +82,8 @@
     else state[id] = {status: 'loading', data: [], refreshing: false};
     schedule();
     try {
-      const bytes = await download(url);
-      const out = await fn({bytes});
+      const [bytes, extra] = await Promise.all([download(url), also[id] ? download(urls[also[id]]) : null]);
+      const out = await fn({bytes, extra});
       const rows = Array.isArray(out) ? out : out.rows;
       state[id] = {status: 'ok', data: rows, columns: out.columns || [], refreshing: false, at: new Date()};
     } catch (e) {
@@ -93,7 +96,7 @@
   }
 
   window.dash = {
-    loader(id, def) { loaders[id] = def.fn; },
+    loader(id, def) { loaders[id] = def.fn; also[id] = def.also; },
     calc(id, def) { calcs[id] = {inputs: def.inputs, fn: def.fn, cache: null}; },
     data,
     draw(name, fn) {

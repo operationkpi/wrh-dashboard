@@ -170,6 +170,21 @@
 .wrh-tip { position: absolute; pointer-events: none; display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; background: var(--w-tile-2); border: 1px solid var(--w-line); white-space: nowrap; }
 .wrh-tip[hidden] { display: none; }
 .wrh-tip b { color: var(--w-fg); font-size: 13px; }
+.wrh { --w-out: #4c9be8; }
+.wrh-iot .wrh-money small { font-size: .5em; font-weight: 500; }
+.wrh-iot.out .wrh-money { color: var(--w-out); } .wrh-iot.net .wrh-money { color: var(--w-fg); }
+.wrh-ioctn { margin: -6px 0 0; font-size: 18px; color: var(--w-muted); font-variant-numeric: tabular-nums; }
+.wrh-ioctn b { color: var(--w-fg); font-weight: 600; }
+.wrh-table.io { min-width: 600px; }
+.wrh-table td.bars { width: 55%; min-width: 200px; }
+.wrh-iobar { display: flex; align-items: center; gap: 8px; }
+.wrh-iobar + .wrh-iobar { margin-top: 4px; }
+.wrh-filters label[hidden] { display: none; }
+.wrh-iobar i { display: block; flex: none; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--w-accent); }
+.wrh-iobar.out i { background: var(--w-out); }
+.wrh-iobar .n { font-variant-numeric: tabular-nums; }
+.wrh-miss { font-size: 12.5px; color: var(--w-muted); } .wrh-miss summary { cursor: pointer; color: var(--w-fg); }
+.wrh-miss ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .wrh-foot { color: var(--w-muted); font-size: 11.5px; }
 @media (max-width: 520px) { .wrh { padding-top: 20px; } .wrh-brand { gap: 14px; } .wrh-logo { height: 84px; } .wrh-tile { padding: 16px; border-radius: 18px; } }
 html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
@@ -221,6 +236,11 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
       <span class="hero"><span class="num money" data-draw="inv_short">—</span><span class="cap">inventory value on <b data-draw="inv_date">—</b></span></span>
       <span class="wrh-foot" data-draw="inv_change"></span>
       <span class="wrh-mini" data-draw="inv_mini"></span>
+    </button>
+    <button class="wrh-ov" type="button" data-open="sec-inout" aria-controls="sec-inout">
+      <span class="hd"><span class="wrh-secn">5</span>In-Out Weekly<span class="go">Open details →</span></span>
+      <span class="hero"><span class="num money"><span data-draw="io_n" data-newest="1" data-k="net" data-u="m3">—</span> m³</span><span class="cap">in minus out, <b data-draw="io_label" data-newest="1">—</b></span></span>
+      <span class="wrh-mini" data-draw="io_mini"></span>
     </button>
   </nav>
 
@@ -421,15 +441,71 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
     <p class="wrh-foot">From the "Nilai Persediaan" tab of Warehouse Dashboard. New dates added there appear here on their own.</p>
   </section>
   </section>
+  <section class="wrh-section" id="sec-inout" hidden>
+  <div class="wrh-detail-head">
+    <h2 class="wrh-sec" id="in-out-weekly"><span class="wrh-secn">5</span>In-Out Weekly</h2>
+    <div class="wrh-filters"><span class="wrh-pill" data-draw="io_label">—</span><label hidden>Week <select id="wrh-ioweek" data-draw="io_week"></select></label></div>
+  </div>
+
+  <div class="wrh-grid">
+    <section class="wrh-tile wrh-iot in">
+      <h2>In</h2>
+      <div class="wrh-money"><span data-draw="io_n" data-k="in" data-u="m3">—</span> <small>m³</small></div>
+      <p class="wrh-ioctn">≈ <b data-draw="io_n" data-k="in" data-u="ctn">—</b> CTN</p>
+      <p class="wrh-sub">Received from suppliers</p>
+    </section>
+    <section class="wrh-tile wrh-iot out">
+      <h2>Out</h2>
+      <div class="wrh-money"><span data-draw="io_n" data-k="out" data-u="m3">—</span> <small>m³</small></div>
+      <p class="wrh-ioctn">≈ <b data-draw="io_n" data-k="out" data-u="ctn">—</b> CTN</p>
+      <p class="wrh-sub">Sent to customers</p>
+    </section>
+    <section class="wrh-tile wrh-iot net">
+      <h2>In minus out</h2>
+      <div class="wrh-money"><span data-draw="io_n" data-k="net" data-u="m3">—</span> <small>m³</small></div>
+      <p class="wrh-ioctn">≈ <b data-draw="io_n" data-k="net" data-u="ctn">—</b> CTN</p>
+      <p class="wrh-sub"><span data-draw="io_net_words"></span></p>
+    </section>
+  </div>
+  <p class="wrh-foot" data-draw="io_carton"></p>
+
+  <section class="wrh-tile wrh-detail" id="inout-days">
+    <div class="wrh-detail-head">
+      <h2>In vs out per day</h2>
+      <div class="wrh-legend"><span><i style="background:var(--w-accent)"></i>In (m³)</span><span><i style="background:var(--w-out)"></i>Out (m³)</span></div>
+    </div>
+    <div class="wrh-tablewrap">
+      <table class="wrh-table io">
+        <thead><tr><th>Date</th><th>In and out (m³)</th><th class="num">Net (m³)</th><th class="num">In (CTN)</th><th class="num">Out (CTN)</th></tr></thead>
+        <tbody data-draw="io_days"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrh-tile wrh-detail" id="inout-items">
+    <div class="wrh-detail-head">
+      <h2>Items, most volume first</h2>
+      <label class="wrh-search" for="wrh-ioq"><input id="wrh-ioq" type="search" placeholder="Search item" aria-label="Search items in and out"></label>
+    </div>
+    <div class="wrh-tablewrap wrh-scroll">
+      <table class="wrh-table io">
+        <thead><tr><th>Item</th><th class="num">In (m³)</th><th class="num">Out (m³)</th><th class="num">In (CTN)</th><th class="num">Out (CTN)</th></tr></thead>
+        <tbody data-draw="io_items"></tbody>
+      </table>
+    </div>
+    <details class="wrh-miss" data-draw="io_missing" hidden><summary></summary><ul></ul></details>
+    <p class="wrh-foot">Quantities from the "In-Out Weekly" tab of Warehouse Dashboard, m³ per unit from the "CBM Barang" tab of CBM Project Warehouse. "Check size" means the sheet gives one kg or one pack more than 0,02 m³, which looks like the size of a whole carton. Weeks run Saturday to Friday.</p>
+  </section>
+  </section>
 </div>
-<script src="config.js?v=20261230-3"></script>
-<script src="dash.js?v=20261230-3"></script>
-<script src="loaders.js?v=20261230-3"></script>
-<script src="app.js?v=20261230-3"></script>
+<script src="config.js?v=20261230-4"></script>
+<script src="dash.js?v=20261230-4"></script>
+<script src="loaders.js?v=20261230-4"></script>
+<script src="app.js?v=20261230-4"></script>
 <script>
 dash.draw('errors', (el) => {
   const msgs = [];
-  for (const [id, name] of [['so_summary', 'SO totals'], ['space', 'Space Occupancy'], ['opname', 'Opname History'], ['inventory', 'Nilai Persediaan'], ['so_waiting', 'SO list']]) {
+  for (const [id, name] of [['so_summary', 'SO totals'], ['space', 'Space Occupancy'], ['opname', 'Opname History'], ['inventory', 'Nilai Persediaan'], ['inout', 'In-Out Weekly'], ['so_waiting', 'SO list']]) {
     const d = dash.data(id);
     if (d.status === 'missing') msgs.push(name + ': the published sheet link is not set yet (config.js).');
     else if (d.status === 'error') msgs.push(name + ': ' + d.message);
