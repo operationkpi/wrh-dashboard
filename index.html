@@ -26,6 +26,18 @@
 .wrh-head p b { color: var(--w-fg); font-weight: 600; }
 .wrh-brand { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .wrh-logo { height: 104px; width: auto; flex: none; }
+.wrh-logobtn { all: unset; flex: none; display: block; cursor: zoom-in; border-radius: 12px; transition: transform .15s; }
+.wrh-logobtn img { display: block; }
+.wrh-logobtn:hover { transform: scale(1.05); }
+.wrh-logobtn:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 4px; }
+.wrh-pop { padding: 0; border: 0; background: none; margin: auto; max-width: none; max-height: none; overflow: visible; }
+.wrh-pop::backdrop { background: rgba(0, 0, 0, .82); }
+.wrh-pop[open] { animation: wrh-pop .2s ease-out; }
+.wrh-pop img { display: block; width: auto; height: auto; max-width: min(80vw, 474px); max-height: 78vh; cursor: zoom-out; }
+.wrh-popx { all: unset; box-sizing: border-box; position: fixed; top: 16px; right: 16px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; background: var(--w-tile-2); border: 1px solid var(--w-line); color: var(--w-fg); font-size: 22px; line-height: 1; }
+.wrh-popx:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+@keyframes wrh-pop { from { opacity: 0; scale: .85; } }
+@media (prefers-reduced-motion: reduce) { .wrh-pop[open] { animation: none; } .wrh-logobtn { transition: none; } }
 .wrh-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: var(--w-tile); border: 1px solid var(--w-line); color: var(--w-muted); font-size: 12px; white-space: nowrap; }
 .wrh-headr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .wrh-refresh { padding: 6px 14px; font-size: 12px; }
@@ -253,7 +265,7 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
 <div class="wrh">
   <header class="wrh-head" id="top">
     <div class="wrh-brand">
-      <img class="wrh-logo" src="logo.png?v=2" alt="KPI Warehouse" width="400" height="601">
+      <button class="wrh-logobtn" id="wrh-logobtn" type="button" aria-haspopup="dialog" aria-label="Show the KPI Warehouse logo larger"><img class="wrh-logo" src="logo.png?v=2" alt="" width="400" height="601"></button>
       <div>
         <h1>WRH Dashboard</h1>
         <p>Every section at a glance. Click a card to open its details.</p>
@@ -311,6 +323,11 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
       <span class="wrh-upd" data-draw="updated" data-sec="weekly"></span>
     </button>
   </nav>
+
+  <dialog class="wrh-pop" id="wrh-pop" aria-label="KPI Warehouse logo">
+    <button class="wrh-popx" type="button" aria-label="Close">×</button>
+    <img src="logo-large.png" alt="KPI Warehouse" width="632" height="949" loading="lazy">
+  </dialog>
 
   <section class="wrh-section" id="sec-so">
   <h2 class="wrh-sec" id="so-breakdown"><span class="wrh-secn">1</span>SO Breakdown<span class="wrh-upd" data-draw="updated" data-sec="so"></span></h2>
@@ -594,6 +611,10 @@ dash.draw('errors', (el) => {
   el.textContent = msgs.join('  ·  ');
 });
 dash.start();
+// Logo pop-up: a click anywhere (or Esc) closes it.
+const logoPop = document.getElementById('wrh-pop');
+document.getElementById('wrh-logobtn').addEventListener('click', () => logoPop.showModal());
+logoPop.addEventListener('click', () => logoPop.close());
 </script>
 </body>
 </html>
