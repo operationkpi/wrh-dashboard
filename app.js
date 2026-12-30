@@ -791,6 +791,61 @@ dash.draw('wk_mini', (el) => {
     r.append(nm, b); return r;
   }));
 });
+// The graphs are pictures drawn by Google Sheets on white. This swaps the white for the card behind it, black text
+// and grey lines for light ones, and the colours of Google's graphs for the dashboard's own.
+const WRH_INKS = [
+  ['4285f4', '5a8cff'], ['ea4335', 'ff5a60'], ['cc0000', 'ff5a60'], ['fbbc04', 'f2b84b'], ['34a853', '3ecf82'],
+  ['ff6d01', 'ff9147'], ['46bdc6', '4fd0da'], ['7baaf7', 'b9cfff'],
+].map((p) => p.map((h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))));
+function wrhDarkGraph(img) {
+  const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+  const im = ctx.getImageData(0, 0, W, H), px = im.data, src = px.slice();
+  // Only for graphs on white: another kind of picture stays as it is.
+  if ([0, W - 1, (H - 1) * W, H * W - 1].some((i) => src[i * 4 + 3] > 0 && Math.min(src[i * 4], src[i * 4 + 1], src[i * 4 + 2]) < 245)) return;
+  const FG = [244, 244, 245], known = new Map();
+  // Every pixel is an ink over white: find the ink and how much of it, and keep that much of the new colour.
+  const swap = (r, g, b) => {
+    const key = (r << 16) | (g << 8) | b;
+    let out = known.get(key);
+    if (out) return out;
+    const lo = Math.min(r, g, b);
+    if (Math.max(r, g, b) - lo < 14) out = [...FG, 255 - (r + g + b) / 3];
+    else {
+      let best = 900; // further away than this it is some other colour
+      for (const [ink, to] of WRH_INKS) {
+        const d = ink.map((v) => 255 - v), q = [255 - r, 255 - g, 255 - b];
+        const a = Math.min(1, (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
+        const miss = (d[0] * a - q[0]) ** 2 + (d[1] * a - q[1]) ** 2 + (d[2] * a - q[2]) ** 2;
+        if (miss < best) { best = miss; out = [...to, a * 255]; }
+      }
+      if (!out) { const a = 255 - lo; out = [r, g, b].map((v) => 255 - ((255 - v) * 255) / a).concat(a); }
+    }
+    known.set(key, out);
+    return out;
+  };
+  const sat = (i) => Math.max(src[i], src[i + 1], src[i + 2]) - Math.min(src[i], src[i + 1], src[i + 2]);
+  // Black numbers printed on a coloured bar stay black.
+  const onBar = (i, x) => [-4, 4].every((step) => {
+    for (let n = 1; n < 40 && x + n * (step / 4) >= 0 && x + n * (step / 4) < W; n++) {
+      const j = i + n * step;
+      if (sat(j) > 150) return true;
+      if (sat(j) < 14 && src[j] > 200) return false;
+    }
+    return false;
+  });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (src[i] === 255 && src[i + 1] === 255 && src[i + 2] === 255) { px[i + 3] = 0; continue; }
+    if (Math.max(src[i], src[i + 1], src[i + 2]) < 200 && sat(i) < 14 && onBar(i, x)) continue;
+    const out = swap(src[i], src[i + 1], src[i + 2]);
+    px[i] = out[0]; px[i + 1] = out[1]; px[i + 2] = out[2]; px[i + 3] = out[3] * src[i + 3] / 255;
+  }
+  ctx.putImageData(im, 0, 0);
+  img.onload = null;
+  img.src = c.toDataURL();
+}
 let wrhWeeklyShown;
 dash.draw('wk_graphs', (el) => {
   const w = window.wrhWeekly(), d = dash.data('weekly');
@@ -808,8 +863,10 @@ dash.draw('wk_graphs', (el) => {
     add(card, 'h2', '', s.title);
     add(card, 'p', 'wrh-sub', about);
     for (const src of s.images) {
-      const img = add(add(card, 'div', 'wrh-graph', ''), 'img', '', '');
-      img.src = src; img.alt = s.title + '. ' + about;
+      const box = add(card, 'div', 'wrh-graph', ''), img = add(box, 'img', '', '');
+      img.alt = s.title + '. ' + about;
+      img.onload = () => { try { wrhDarkGraph(img); } catch (e) { console.error('graph colours', e); } box.classList.add('is-ready'); };
+      img.src = src;
     }
     if (s.stats.length) {
       const box = add(card, 'div', 'wrh-wkstats', '');
