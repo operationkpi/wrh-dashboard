@@ -161,64 +161,63 @@ dash.loader('so_waiting', {
   },
 });
 
-// ---------- Section 2: Space Occupancy (CBM Project Warehouse) ----------
-dash.loader('space', {
-  description: 'Reads the Excel file of CBM Project Warehouse: adds up m³ per storage from Raw Stock(!), capacity and brands from Space Occupancy.',
+// ---------- Section 1 totals: SO Breakdown tab of Warehouse Dashboard ----------
+dash.loader('so_summary', {
+  description: 'Reads the SO Breakdown tab: a label in column A and its count in column B.',
   fn: async ({bytes}) => {
     const F = window.wrhFile;
-    if (!F.isZip(bytes)) throw new Error('The CBM Project Warehouse link must be published as Microsoft Excel (.xlsx), whole document.');
+    if (!F.isZip(bytes)) throw new Error('The Warehouse Dashboard link must give the whole sheet as Microsoft Excel (.xlsx).');
     const wb = await F.openXlsx(bytes);
-    const A = 0, B = 1, P = 15, T = 19, U = 20, Z = 25, AA = 26, AG = 32;
-    const raw = await wb.readSheet('Raw Stock(!)', [A, B, P, T, U, Z, AA, AG]);
-    const occ = await wb.readSheet('Space Occupancy', [3, 4, 5, 6, 7, 8]);
+    const grid = await wb.readSheet('SO Breakdown', [0, 1]);
+    const rows = Object.values(grid)
+      .filter((r) => typeof r[0] === 'string' && typeof r[1] === 'number')
+      .map((r) => ({label: r[0].trim(), n: r[1]}));
+    if (!rows.some((r) => r.label === 'Menunggu diproses')) throw new Error('The SO totals were not found in the SO Breakdown tab.');
+    return {rows};
+  },
+});
+
+// ---------- Section 2: Space Occupancy (CBM tab of Warehouse Dashboard) ----------
+// Same rule as the "Multi Satuan" formula in Raw Stock(!), which the CBM tab does not include.
+window.wrhMulti = (item, qty) => {
+  if (typeof qty !== 'number') return '';
+  const m = /(\d+)\s*[xX]/.exec(item);
+  const per = /BITES/.test(item) ? 108 : /NAMI|JEJU|DAEGU|SINGLES/.test(item) ? 120 : m ? Number(m[1]) : 0;
+  if (!per) return '';
+  const rest = Math.round((qty - Math.floor(qty / per) * per) * 1000) / 1000;
+  return Math.trunc(qty / per) + ' CTN ' + rest + ' PCS';
+};
+dash.loader('space', {
+  description: 'Reads the CBM tab: storage totals in columns A-H, stock per item from column J.',
+  fn: async ({bytes}) => {
+    const F = window.wrhFile;
+    if (!F.isZip(bytes)) throw new Error('The Warehouse Dashboard link must give the whole sheet as Microsoft Excel (.xlsx).');
+    const wb = await F.openXlsx(bytes);
+    const NAME = 0, USED = 2, CAP = 3, BRANDS = [4, 5, 6, 7];
+    const ITEM = 9, UNIT = 10, QTY = 24, STORE = 29, CBM = 34;
+    const grid = await wb.readSheet('CBM', [NAME, USED, CAP, ...BRANDS, ITEM, UNIT, QTY, STORE, CBM]);
     const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+    const str = (v) => (v == null ? '' : String(v).trim());
     const r3 = (v) => Math.round(v * 1000) / 1000;
     const r1 = (v) => Math.round(v * 10) / 10;
+    const lines = Object.keys(grid).map(Number).sort((a, b) => a - b).map((n) => grid[n]);
 
-    const goods = [];
-    const byStore = {};
-    let overallUsed = 0;
-    for (const [rn, r] of Object.entries(raw)) {
-      if (+rn === 1 || !r[A]) continue;
-      const cbm = num(r[Z]);
-      const store = r[U] == null ? '' : String(r[U]).trim();
-      const gud = r[T] == null ? '' : String(r[T]).trim().toUpperCase();
-      if (cbm != null && !['DRIED', 'YPT', 'GUDANG'].includes(gud)) overallUsed += cbm;
-      if (!store) continue;
-      const s = (byStore[store] = byStore[store] || {used: 0, cap: null});
-      if (num(r[AA]) != null) s.cap = num(r[AA]);
-      if (cbm == null || cbm <= 0) continue;
-      s.used += cbm;
-      goods.push({store, item: String(r[A]).trim(), qty: num(r[P]), unit: r[B] == null ? '' : String(r[B]), multi: r[AG] == null ? '' : String(r[AG]), cbm});
-    }
-
-    const names = Object.keys(byStore).filter((k) => byStore[k].cap != null).sort((a, b) => a.localeCompare(b));
-    const taken = new Set();
+    const used = {};
     const out = [];
-    let overallCap = null;
-    const rowNums = Object.keys(occ).map(Number).filter((n) => n >= 3).sort((a, b) => a - b);
-    for (const rn of rowNums) {
-      const r = occ[rn];
-      const cap = num(r[4]);
-      if (cap == null) continue;
-      const brands = [5, 6, 7, 8].map((c) => r[c]).filter((x) => x != null && String(x).trim() !== '').map((x) => String(x).trim());
-      const match = names.find((k) => !taken.has(k) && Math.abs(byStore[k].cap - cap) < 1e-6);
-      if (match) {
-        taken.add(match);
-        const used = byStore[match].used;
-        out.push({key: 'storage|' + match, kind: 'storage', storage: match, item: '', used_m3: r3(used), capacity_m3: r3(cap), pct: r1((used / cap) * 100), share_pct: null, qty: null, unit: '', multi: '', brands: brands.join(', ')});
-      } else if (overallCap == null && rn > 10) {
-        overallCap = cap;
-      }
+    for (const r of lines) {
+      const name = str(r[NAME]), u = num(r[USED]), cap = num(r[CAP]);
+      if (!name || u == null || !cap) continue;
+      const overall = /^overall/i.test(name);
+      const row = {key: overall ? 'overall' : 'storage|' + name, kind: overall ? 'overall' : 'storage', storage: name, item: '', used_m3: r3(u), capacity_m3: r3(cap), pct: r1((u / cap) * 100), share_pct: null, qty: null, unit: '', multi: '', brands: BRANDS.map((c) => str(r[c])).filter(Boolean).join(', ')};
+      if (overall) out.unshift(row);
+      else { used[name] = u; out.push(row); }
     }
-    if (overallCap != null) {
-      out.unshift({key: 'overall', kind: 'overall', storage: 'Overall (Excl. CT I)', item: '', used_m3: r3(overallUsed), capacity_m3: r3(overallCap), pct: r1((overallUsed / overallCap) * 100), share_pct: null, qty: null, unit: '', multi: '', brands: ''});
-    }
-    if (!taken.size) throw new Error('No storage from the Space Occupancy tab matched the stock data.');
-    for (const g of goods) {
-      if (!taken.has(g.store)) continue;
-      const used = byStore[g.store].used;
-      out.push({key: g.store + '|' + g.item, kind: 'item', storage: g.store, item: g.item, used_m3: r3(g.cbm), capacity_m3: null, pct: null, share_pct: used > 0 ? r1((g.cbm / used) * 100) : null, qty: g.qty, unit: g.unit, multi: g.multi, brands: ''});
+    if (!Object.keys(used).length) throw new Error('No storage was found in the CBM tab.');
+    for (const r of lines) {
+      const store = str(r[STORE]), item = str(r[ITEM]), cbm = num(r[CBM]);
+      if (!item || !(store in used) || cbm == null || cbm <= 0) continue;
+      const qty = num(r[QTY]);
+      out.push({key: store + '|' + item, kind: 'item', storage: store, item, used_m3: r3(cbm), capacity_m3: null, pct: null, share_pct: used[store] > 0 ? r1((cbm / used[store]) * 100) : null, qty, unit: str(r[UNIT]), multi: window.wrhMulti(item, qty), brands: ''});
     }
     return {rows: out};
   },

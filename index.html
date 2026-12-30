@@ -254,7 +254,7 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
         <tbody data-draw="detail_rows"></tbody>
       </table>
     </div>
-    <p class="wrh-foot">Counts follow the formulas in the sheet's "Piv Table" tab. Total is in Rupiah.</p>
+    <p class="wrh-foot">Status and category totals come from the "SO Breakdown" tab of Warehouse Dashboard; the list and gudang counts come from Source Transit. Total is in Rupiah.</p>
   </section>
 
   </section>
@@ -292,7 +292,7 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
         <tbody data-draw="space_rows"></tbody>
       </table>
     </div>
-    <p class="wrh-foot">From the "Space Occupancy" and "Raw Stock(!)" tabs of CBM Project Warehouse. Volume = stock × m³ per unit. Items without a size in the sheet are not counted.</p>
+    <p class="wrh-foot">From the "CBM" tab of Warehouse Dashboard. Volume = stock × m³ per unit. Items without a size in the sheet are not counted.</p>
   </section>
   </section>
 </div>
@@ -303,7 +303,7 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
 <script>
 dash.draw('errors', (el) => {
   const msgs = [];
-  for (const [id, name] of [['so_waiting', 'Source Transit'], ['space', 'CBM Project Warehouse']]) {
+  for (const [id, name] of [['so_summary', 'SO totals'], ['space', 'Space Occupancy'], ['so_waiting', 'SO list']]) {
     const d = dash.data(id);
     if (d.status === 'missing') msgs.push(name + ': the published sheet link is not set yet (config.js).');
     else if (d.status === 'error') msgs.push(name + ': ' + d.message);

@@ -1,31 +1,24 @@
-// Same rules as the Piv Table formulas (COUNTIFS on Source Transit, status = Menunggu diproses).
+// SO totals come from the SO Breakdown tab of the Warehouse Dashboard sheet.
 dash.calc('status_breakdown', {
-  inputs: ['so_waiting'],
+  inputs: ['so_summary'],
   title: 'Breakdown Status SO',
-  description: 'Counts of waiting SOs, using the same rules as the Piv Table tab.',
-  fn: (so) => {
-    const approved = (r) => String(r.approved).toUpperCase() === 'TRUE';
-    const reqClose = (r) => r.req_close === 'Req Close';
-    const inList = (r) => r.in_so_list === 'Ada';
-    return [
-      {key: 'waiting', label: 'Menunggu diproses', n: so.length},
-      {key: 'req_close', label: 'Pengajuan Tutup Tapi Belum Ditutup', n: so.filter((r) => reqClose(r)).length},
-      {key: 'after_cutoff', label: 'SO Masuk Setelah Cut Off', n: so.filter((r) => !reqClose(r) && !inList(r)).length},
-      {key: 'not_approved', label: 'Belum Approve', n: so.filter((r) => !approved(r) && !reqClose(r) && inList(r)).length},
-      {key: 'ready', label: 'SO Yang Bisa Diproses', n: so.filter((r) => approved(r) && !reqClose(r)).length},
-    ];
-  },
+  description: 'Counts of waiting SOs, from the SO Breakdown tab.',
+  fn: (rows) => [
+    ['waiting', 'Menunggu diproses'],
+    ['req_close', 'Pengajuan Tutup Tapi Belum Ditutup'],
+    ['after_cutoff', 'SO Masuk Setelah Cut Off'],
+    ['not_approved', 'Belum Approve'],
+    ['ready', 'SO Yang Bisa Diproses'],
+  ].map(([key, label]) => ({key, label, n: (rows.find((r) => r.label === label) || {n: null}).n})),
 });
 dash.calc('by_category', {
-  inputs: ['so_waiting'],
+  inputs: ['so_summary'],
   title: 'Ready to process by category',
-  description: 'SO Yang Bisa Diproses (approved, no close request) counted by Cat.',
-  fn: (so) => {
-    const ready = so.filter((r) => String(r.approved).toUpperCase() === 'TRUE' && r.req_close !== 'Req Close');
-    const cats = ['Ch Jantho', 'Ch SBG', 'Ch PDJ', 'Ch SGL', 'Ch MBO', 'HORECA', 'MT/GT/KIOS'];
-    return cats.map((category) => ({category, n: ready.filter((r) => r.category === category).length}));
-  },
+  description: 'SO Yang Bisa Diproses by Cat, from the SO Breakdown tab.',
+  fn: (rows) => ['Ch Jantho', 'Ch SBG', 'Ch PDJ', 'Ch SGL', 'Ch MBO', 'HORECA', 'MT/GT/KIOS']
+    .map((category) => ({category, n: (rows.find((r) => r.label === category) || {n: null}).n})),
 });
+// Counted from the SO list: the SO Breakdown tab has one "CT III" row, while the data uses CT IIIA and CT IIIB.
 dash.calc('by_gudang', {
   inputs: ['so_waiting'],
   title: 'Ready to process by gudang',
@@ -79,24 +72,24 @@ document.querySelectorAll('#wrh-q').forEach((inp) => {
   inp.addEventListener('input', () => { window.wrh.q = inp.value; dash.draw('detail_rows'); dash.draw('detail_title'); });
 });
 wrhMarkSelected();
+const WRH_SETS = ['so_summary', 'space', 'so_waiting'];
+function wrhRefreshAll() { WRH_SETS.forEach((id) => dash.refresh(id)); }
 document.querySelectorAll('#wrh-refresh').forEach((btn) => {
-  btn.addEventListener('click', () => { dash.refresh('so_waiting'); dash.refresh('space'); });
+  btn.addEventListener('click', wrhRefreshAll);
 });
 // Re-read the sheet every 5 minutes while the page is open and visible.
-setInterval(() => { if (document.visibilityState === 'visible') { dash.refresh('so_waiting'); dash.refresh('space'); } }, 5 * 60 * 1000);
+setInterval(() => { if (document.visibilityState === 'visible') wrhRefreshAll(); }, 5 * 60 * 1000);
 dash.onData(() => {
-  const d = dash.data('so_waiting');
-  const e = dash.data('space');
-  document.querySelectorAll('#wrh-refresh').forEach((b) => { b.disabled = d.status === 'loading' || !!d.refreshing || e.status === 'loading' || !!e.refreshing; });
+  const busy = WRH_SETS.map((id) => dash.data(id)).some((d) => d.status === 'loading' || d.refreshing);
+  document.querySelectorAll('#wrh-refresh').forEach((b) => { b.disabled = busy; });
 });
 dash.draw('freshness', (el) => {
-  const d = dash.data('so_waiting');
-  const e = dash.data('space');
-  if (d.status === 'loading' || d.refreshing || e.status === 'loading' || e.refreshing) { el.textContent = 'Reading the sheets…'; return; }
-  if (d.status === 'missing' || e.status === 'missing') { el.textContent = 'Sheet link not set yet'; return; }
-  if (d.status !== 'ok' || e.status !== 'ok') { el.textContent = 'Could not read a sheet'; return; }
-  const at = d.at && e.at ? (d.at < e.at ? d.at : e.at) : new Date();
-  el.textContent = (d.stale || e.stale ? 'Last read at ' : 'Live from Google Sheets · read at ') + window.wrhFmt.hm(at);
+  const all = WRH_SETS.map((id) => dash.data(id));
+  if (all.some((d) => d.status === 'loading' || d.refreshing)) { el.textContent = 'Reading the sheets…'; return; }
+  if (all.some((d) => d.status === 'missing')) { el.textContent = 'Sheet link not set yet'; return; }
+  if (all.some((d) => d.status !== 'ok')) { el.textContent = 'Could not read a sheet'; return; }
+  const at = all.map((d) => d.at).reduce((a, b) => (a < b ? a : b));
+  el.textContent = (all.some((d) => d.stale) ? 'Last read at ' : 'Live from Google Sheets · read at ') + window.wrhFmt.hm(at);
 });
 
 function wrhNum(el, src, key, field) {
@@ -105,6 +98,7 @@ function wrhNum(el, src, key, field) {
   el.classList.remove('dash-skeleton');
   if (d.status !== 'ok' || !Array.isArray(d.data)) { el.textContent = '—'; return null; }
   const row = d.data.find((r) => r[field] === key);
+  if (row && row.n == null) { el.textContent = '—'; return null; }
   el.textContent = row ? String(row.n) : '0';
   return row ? row.n : 0;
 }

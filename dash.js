@@ -9,8 +9,9 @@
   const cfg = window.WRH_CONFIG || {};
   const qs = new URLSearchParams(location.search);
   const urls = {
-    so_waiting: qs.get('so') || cfg.soUrl || '',
-    space: qs.get('space') || cfg.spaceUrl || '',
+    so_summary: qs.get('data') || cfg.dataUrl || '',
+    space: qs.get('data') || cfg.dataUrl || '',
+    so_waiting: qs.get('list') || cfg.soListUrl || '',
   };
 
   function data(id) {
