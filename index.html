@@ -285,7 +285,7 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
     </button>
     <button class="wrh-ov" type="button" data-open="sec-opname" aria-controls="sec-opname">
       <span class="hd"><span class="wrh-secn">3</span>Opname History<span class="go">Open details →</span></span>
-      <span class="hero"><span class="num" data-draw="opname_acc">—</span><span class="cap">accurate, system vs actual, in the latest opname, <b data-draw="opname_latest">—</b> · <span data-draw="opname_latest_date"></span></span></span>
+      <span class="hero"><span class="num" data-draw="opname_acc">—</span><span class="cap">of items accurate (system = actual) in the latest opname, <b data-draw="opname_latest">—</b> · <span data-draw="opname_latest_date"></span></span></span>
       <span class="wrh-foot">Accuracy and net gap value, last 5 opnames</span>
       <span class="wrh-mini opn" data-draw="opname_mini"></span>
       <span class="wrh-upd" data-draw="updated" data-sec="opname"></span>
@@ -449,7 +449,7 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
     <div class="wrh-tablewrap wrh-scroll">
       <table class="wrh-table opname">
         <thead>
-          <tr><th>Opname</th><th>Date</th><th class="num">Items</th><th class="num">Accuracy</th><th>Items that match</th><th class="num">Short</th><th class="num">Over</th><th class="num">Net</th></tr>
+          <tr><th>Opname</th><th>Date</th><th class="num">Items</th><th>Accuracy</th><th class="num">Short</th><th class="num">Over</th><th class="num">Net</th></tr>
         </thead>
         <tbody data-draw="opname_sessions"></tbody>
       </table>
@@ -479,7 +479,7 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
         <tbody data-draw="opname_rows"></tbody>
       </table>
     </div>
-    <p class="wrh-foot">From the "Opname" tab of Warehouse Dashboard. Gap = actual - system. Accuracy = 100% - (all gaps, short and over, ÷ system quantity). Gap value is the Total column; "—" means Total is empty in the sheet. "No result" items have no gap in the sheet and are left out of the match %. Codes starting with 00 are skipped.</p>
+    <p class="wrh-foot">From the "Opname" tab of Warehouse Dashboard. Gap = actual - system. Accuracy = items where system and actual are exactly the same ÷ items counted. Gap value is the Total column; "—" means Total is empty in the sheet. "No result" items have no gap in the sheet and are left out of the accuracy. Codes starting with 00 are skipped.</p>
   </section>
   </section>
 
@@ -576,11 +576,11 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
   <p class="wrh-foot">Graphs from the "Warehouse Performance Dashboard" Google Slides.</p>
   </section>
 </div>
-<script src="config.js?v=20261230-9"></script>
-<script src="dash.js?v=20261230-9"></script>
-<script src="loaders.js?v=20261230-9"></script>
-<script src="app.js?v=20261230-9"></script>
-<script src="updated.js?v=20261230-9"></script>
+<script src="config.js?v=20261230-10"></script>
+<script src="dash.js?v=20261230-10"></script>
+<script src="loaders.js?v=20261230-10"></script>
+<script src="app.js?v=20261230-10"></script>
+<script src="updated.js?v=20261230-10"></script>
 <script>
 dash.draw('errors', (el) => {
   const msgs = [];
