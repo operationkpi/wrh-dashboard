@@ -222,3 +222,38 @@ dash.loader('space', {
     return {rows: out};
   },
 });
+
+// ---------- Section 3: Opname History (Opname tab of Warehouse Dashboard) ----------
+dash.loader('opname', {
+  description: 'Reads the Opname tab: one row per counted item, grouped by Code. Codes starting with 00 (separators, tests) are skipped.',
+  fn: async ({bytes}) => {
+    const F = window.wrhFile;
+    if (!F.isZip(bytes)) throw new Error('The Warehouse Dashboard link must give the whole sheet as Microsoft Excel (.xlsx).');
+    const wb = await F.openXlsx(bytes);
+    const CODE = 0, DATE = 1, ACTUAL = 8, SYSTEM = 9, GAP = 10, ITEM = 12, UNIT = 13, PRICE = 14, TOTAL = 15;
+    const grid = await wb.readSheet('Opname', [CODE, DATE, ACTUAL, SYSTEM, GAP, ITEM, UNIT, PRICE, TOTAL]);
+    const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+    const str = (v) => (v == null ? '' : String(v).trim());
+    const r3 = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
+    const day = (v) => {
+      if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+      const d = window.wrhFmt.parseDate(str(v));
+      return d ? d.toISOString().slice(0, 10) : '';
+    };
+    const out = [];
+    for (const n of Object.keys(grid).map(Number).sort((a, b) => a - b)) {
+      const r = grid[n];
+      const code = str(r[CODE]), item = str(r[ITEM]);
+      if (n === 1 || !code || !item || /^00\b/.test(code)) continue;
+      const gap = r3(num(r[GAP])), price = num(r[PRICE]);
+      const value = num(r[TOTAL]);
+      out.push({
+        key: String(n), code, date: day(r[DATE]), item, unit: str(r[UNIT]),
+        actual: r3(num(r[ACTUAL])), system: r3(num(r[SYSTEM])), gap, price, value,
+        result: gap == null ? 'none' : gap < 0 ? 'short' : gap > 0 ? 'over' : 'match',
+      });
+    }
+    if (!out.length) throw new Error('No counted items were found in the Opname tab.');
+    return {rows: out};
+  },
+});

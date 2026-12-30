@@ -136,6 +136,16 @@
 .wrh-mini .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wrh-section { display: grid; gap: 18px; }
 .wrh-section[hidden] { display: none; }
+.wrh-rp.neg { color: var(--w-bad); } .wrh-rp.pos { color: var(--w-ok); }
+.wrh-table th.num { text-align: right; }
+.wrh-table.opname { min-width: 760px; }
+.wrh-scroll { max-height: 440px; overflow: auto; }
+.wrh-scroll th { position: sticky; top: 0; z-index: 1; }
+.wrh-table tr.pick { cursor: pointer; }
+.wrh-table tr.pick.is-on td { background: color-mix(in srgb, var(--w-accent) 12%, transparent); }
+.wrh-table tr.pick.is-on td:first-child { box-shadow: inset 3px 0 var(--w-accent); }
+.wrh-link { all: unset; cursor: pointer; font-weight: 600; }
+.wrh-link:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
 .wrh-foot { color: var(--w-muted); font-size: 11.5px; }
 @media (max-width: 520px) { .wrh { padding-top: 20px; } .wrh-tile { padding: 16px; border-radius: 18px; } }
 html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
@@ -172,6 +182,12 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
       <span class="hd"><span class="wrh-secn">2</span>Space Occupancy<span class="go">Open details →</span></span>
       <span class="hero"><span class="num" data-draw="space_overall_pct" data-source="space" data-field="pct" data-where="kind=overall">—</span><span class="cap">full overall (excl. CT I) · <b data-draw="space_alert">—</b></span></span>
       <span class="wrh-mini bars" data-draw="space_mini" data-source="space"></span>
+    </button>
+    <button class="wrh-ov" type="button" data-open="sec-opname" aria-controls="sec-opname">
+      <span class="hd"><span class="wrh-secn">3</span>Opname History<span class="go">Open details →</span></span>
+      <span class="hero"><span class="num" data-draw="opname_pct">—</span><span class="cap">of items match in the latest opname, <b data-draw="opname_latest">—</b> · <span data-draw="opname_latest_date"></span></span></span>
+      <span class="wrh-foot">Net gap value, last 5 opnames</span>
+      <span class="wrh-mini" data-draw="opname_mini"></span>
     </button>
   </nav>
 
@@ -295,6 +311,49 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
     <p class="wrh-foot">From the "CBM" tab of Warehouse Dashboard. Volume = stock × m³ per unit. Items without a size in the sheet are not counted.</p>
   </section>
   </section>
+
+  <section class="wrh-section" id="sec-opname" hidden>
+  <h2 class="wrh-sec" id="opname-history"><span class="wrh-secn">3</span>Opname History</h2>
+
+  <section class="wrh-tile wrh-detail" id="opname-sessions">
+    <h2>All opnames, newest first</h2>
+    <p class="wrh-sub">Click an opname to see its items</p>
+    <div class="wrh-tablewrap wrh-scroll">
+      <table class="wrh-table opname">
+        <thead>
+          <tr><th>Opname</th><th>Date</th><th class="num">Items</th><th>Items that match</th><th class="num">Short</th><th class="num">Over</th><th class="num">Net</th></tr>
+        </thead>
+        <tbody data-draw="opname_sessions"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrh-tile wrh-detail" id="opname-list">
+    <div class="wrh-detail-head">
+      <h2 data-draw="opname_title">—</h2>
+      <label class="wrh-search" for="wrh-oq">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--w-muted)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input id="wrh-oq" type="search" placeholder="Search item" aria-label="Search opname items">
+      </label>
+    </div>
+    <div class="wrh-chips" data-draw="opname_filters">
+      <button class="wrh-chip" type="button" data-result="all">All <span class="wrh-c">—</span></button>
+      <button class="wrh-chip" type="button" data-result="short">Short <span class="wrh-c">—</span></button>
+      <button class="wrh-chip" type="button" data-result="over">Over <span class="wrh-c">—</span></button>
+      <button class="wrh-chip" type="button" data-result="match">Match <span class="wrh-c">—</span></button>
+      <button class="wrh-chip" type="button" data-result="none">No result <span class="wrh-c">—</span></button>
+    </div>
+    <div class="wrh-tablewrap">
+      <table class="wrh-table opname">
+        <thead>
+          <tr><th>Item</th><th class="num">Actual</th><th class="num">System</th><th class="num">Gap</th><th>Unit</th><th class="num">Price per unit</th><th class="num">Gap value</th></tr>
+        </thead>
+        <tbody data-draw="opname_rows"></tbody>
+      </table>
+    </div>
+    <p class="wrh-foot">From the "Opname" tab of Warehouse Dashboard. Gap = actual - system. Gap value is the Total column; "—" means Total is empty in the sheet. "No result" items have no gap in the sheet and are left out of the match %. Codes starting with 00 are skipped.</p>
+  </section>
+  </section>
 </div>
 <script src="config.js"></script>
 <script src="dash.js"></script>
@@ -303,7 +362,7 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
 <script>
 dash.draw('errors', (el) => {
   const msgs = [];
-  for (const [id, name] of [['so_summary', 'SO totals'], ['space', 'Space Occupancy'], ['so_waiting', 'SO list']]) {
+  for (const [id, name] of [['so_summary', 'SO totals'], ['space', 'Space Occupancy'], ['opname', 'Opname History'], ['so_waiting', 'SO list']]) {
     const d = dash.data(id);
     if (d.status === 'missing') msgs.push(name + ': the published sheet link is not set yet (config.js).');
     else if (d.status === 'error') msgs.push(name + ': ' + d.message);

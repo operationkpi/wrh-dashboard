@@ -72,7 +72,7 @@ document.querySelectorAll('#wrh-q').forEach((inp) => {
   inp.addEventListener('input', () => { window.wrh.q = inp.value; dash.draw('detail_rows'); dash.draw('detail_title'); });
 });
 wrhMarkSelected();
-const WRH_SETS = ['so_summary', 'space', 'so_waiting'];
+const WRH_SETS = ['so_summary', 'space', 'opname', 'so_waiting'];
 function wrhRefreshAll() { WRH_SETS.forEach((id) => dash.refresh(id)); }
 document.querySelectorAll('#wrh-refresh').forEach((btn) => {
   btn.addEventListener('click', wrhRefreshAll);
@@ -299,7 +299,7 @@ function wrhOpen(id, scroll) {
   if (scroll) { const el = document.getElementById(id); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 }
 document.querySelectorAll('.wrh [data-open]').forEach((b) => b.addEventListener('click', () => wrhOpen(b.dataset.open, true)));
-wrhOpen((location.hash || '').slice(1) === 'sec-space' ? 'sec-space' : 'sec-so', false);
+wrhOpen(['sec-space', 'sec-opname'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
 
 dash.draw('space_mini', (el) => {
   const d = dash.data('space');
@@ -328,4 +328,148 @@ dash.draw('space_alert', (el) => {
   if (over) parts.push(over + ' over the limit');
   if (high) parts.push(high + ' almost full');
   el.textContent = parts.length ? parts.join(', ') : 'all storages under 85%';
+});
+
+// Section 3: Opname History
+dash.calc('opname_sessions', {
+  inputs: ['opname'],
+  title: 'Opname history',
+  description: 'One line per opname Code, newest first.',
+  fn: (rows) => {
+    const by = new Map();
+    for (const r of rows) {
+      let s = by.get(r.code);
+      if (!s) by.set(r.code, s = {code: r.code, from: '', to: '', items: 0, match: 0, short: 0, over: 0, none: 0, short_rp: 0, over_rp: 0, unpriced: 0});
+      if (r.date) {
+        if (!s.from || r.date < s.from) s.from = r.date;
+        if (r.date > s.to) s.to = r.date;
+      }
+      s.items++;
+      s[r.result]++;
+      if (r.result === 'short' || r.result === 'over') {
+        if (r.value == null) s.unpriced++;
+        else if (r.value < 0) s.short_rp += r.value;
+        else s.over_rp += r.value;
+      }
+    }
+    return [...by.values()].map((s) => {
+      const compared = s.items - s.none;
+      const priced = s.short + s.over - s.unpriced;
+      return {...s, compared, pct: compared ? (s.match / compared) * 100 : null, net: priced || (compared && !s.unpriced) ? s.short_rp + s.over_rp : null};
+    }).sort((a, b) => b.to.localeCompare(a.to) || b.code.localeCompare(a.code, 'en', {numeric: true}));
+  },
+});
+
+window.wrhOpname = {sel: null, result: 'all', q: ''};
+window.wrhOpname.rp = (n) => (n == null ? '—' : (Math.round(n) < 0 ? '-' : '') + 'Rp' + Math.abs(Math.round(n)).toLocaleString('id-ID'));
+window.wrhOpname.qty = (n) => (n == null ? '—' : n.toLocaleString('id-ID', {maximumFractionDigits: 3}));
+window.wrhOpname.plus = (n) => (n > 0 ? '+' : '') + window.wrhOpname.qty(n);
+window.wrhOpname.tone = (n) => (n == null || Math.round(n) === 0 ? '' : n < 0 ? ' neg' : ' pos');
+window.wrhOpname.dates = (s) => {
+  const from = window.wrh.date(s.from), to = window.wrh.date(s.to);
+  return from === to ? to : (from.slice(-4) === to.slice(-4) ? from.slice(0, -5) : from) + ' - ' + to;
+};
+window.wrhOpname.sessions = () => { const d = dash.data('opname_sessions'); return d.status === 'ok' ? d.data : null; };
+window.wrhOpname.current = () => {
+  const list = window.wrhOpname.sessions();
+  return list ? list.find((s) => s.code === window.wrhOpname.sel) || list[0] : null;
+};
+
+dash.draw('opname_pct', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s && s.pct != null ? window.wrhSpace.fmt(s.pct, 1) + '%' : '—'; });
+dash.draw('opname_latest', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s ? s.code : '—'; });
+dash.draw('opname_latest_date', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s ? window.wrhOpname.dates(s) : ''; });
+dash.draw('opname_mini', (el) => {
+  el.replaceChildren();
+  for (const s of (window.wrhOpname.sessions() || []).slice(0, 5)) {
+    const r = document.createElement('span'); r.className = 'r';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.code;
+    const b = document.createElement('b'); b.className = 'wrh-rp' + window.wrhOpname.tone(s.net); b.textContent = window.wrhOpname.rp(s.net);
+    r.append(nm, b); el.append(r);
+  }
+});
+
+dash.draw('opname_sessions', (tb) => {
+  const d = dash.data('opname_sessions');
+  const hadFocus = tb.contains(document.activeElement) ? document.activeElement.dataset.code : null;
+  tb.replaceChildren();
+  if (d.status !== 'ok') {
+    const td = tb.insertRow().insertCell(); td.colSpan = 7; td.className = 'wrh-empty';
+    td.textContent = d.status === 'loading' ? 'Loading opnames…' : 'The Opname tab did not load.';
+    return;
+  }
+  const cur = window.wrhOpname.current();
+  for (const s of d.data) {
+    const tr = tb.insertRow();
+    tr.className = 'pick' + (s === cur ? ' is-on' : '');
+    const c = (t, cls) => { const td = tr.insertCell(); if (cls) td.className = cls; td.textContent = t; return td; };
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wrh-link'; b.textContent = s.code; b.dataset.code = s.code;
+    b.setAttribute('aria-pressed', s === cur ? 'true' : 'false');
+    c('', 'mono').append(b);
+    c(window.wrhOpname.dates(s), 'mono');
+    c(s.items, 'num');
+    const w = document.createElement('div'); w.className = 'wrh-share';
+    const bar = document.createElement('div'); bar.className = 'wrh-bar';
+    const fill = document.createElement('i'); fill.style.width = (s.pct || 0) + '%'; bar.append(fill);
+    const sp = document.createElement('span'); sp.textContent = s.pct == null ? '—' : window.wrhSpace.fmt(s.pct, 1) + '%';
+    w.append(bar, sp); c('').append(w);
+    c(s.net == null ? '—' : window.wrhOpname.rp(s.short_rp), 'num');
+    c(s.net == null ? '—' : window.wrhOpname.rp(s.over_rp), 'num');
+    c(window.wrhOpname.rp(s.net), 'num wrh-rp' + window.wrhOpname.tone(s.net));
+    tr.addEventListener('click', () => {
+      window.wrhOpname.sel = s.code;
+      ['opname_sessions', 'opname_title', 'opname_filters', 'opname_rows'].forEach((n) => dash.draw(n));
+      document.getElementById('opname-list').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    });
+    if (hadFocus === s.code) b.focus({preventScroll: true});
+  }
+});
+
+function wrhOpnameItems() {
+  const d = dash.data('opname'), cur = window.wrhOpname.current();
+  return d.status === 'ok' && cur ? d.data.filter((r) => r.code === cur.code) : [];
+}
+dash.draw('opname_title', (el) => {
+  const s = window.wrhOpname.current();
+  el.replaceChildren();
+  if (!s) { el.textContent = '—'; return; }
+  const a = document.createElement('span'); a.className = 'wrh-accent'; a.textContent = s.code;
+  el.append(a, document.createTextNode(' · ' + window.wrhOpname.dates(s) + ' · net ' + window.wrhOpname.rp(s.net)));
+});
+dash.draw('opname_filters', (el) => {
+  const s = window.wrhOpname.current();
+  el.querySelectorAll('[data-result]').forEach((b) => {
+    const k = b.dataset.result, on = k === window.wrhOpname.result;
+    b.querySelector('.wrh-c').textContent = s ? (k === 'all' ? s.items : s[k]) : '—';
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+});
+document.querySelectorAll('.wrh [data-result]').forEach((b) => b.addEventListener('click', () => {
+  window.wrhOpname.result = b.dataset.result;
+  dash.draw('opname_filters'); dash.draw('opname_rows');
+}));
+document.getElementById('wrh-oq').addEventListener('input', (e) => { window.wrhOpname.q = e.target.value; dash.draw('opname_rows'); });
+
+dash.draw('opname_rows', (tb) => {
+  const d = dash.data('opname'), O = window.wrhOpname;
+  tb.replaceChildren();
+  const msg = (t) => { const td = tb.insertRow().insertCell(); td.colSpan = 7; td.className = 'wrh-empty'; td.textContent = t; };
+  if (d.status !== 'ok') { msg(d.status === 'loading' ? 'Loading items…' : 'The Opname tab did not load.'); return; }
+  const q = O.q.trim().toLowerCase();
+  const rows = wrhOpnameItems().filter((r) => (O.result === 'all' || r.result === O.result) && (!q || r.item.toLowerCase().includes(q)));
+  if (!rows.length) { msg('No items match this filter.'); return; }
+  // Biggest value first; gaps without a price next, then matches, then items without a result.
+  const rank = (r) => (r.result === 'none' ? 3 : r.result === 'match' ? 2 : r.value == null ? 1 : 0);
+  rows.sort((a, b) => rank(a) - rank(b) || Math.abs(b.value || 0) - Math.abs(a.value || 0) || Math.abs(b.gap || 0) - Math.abs(a.gap || 0) || a.item.localeCompare(b.item));
+  for (const r of rows) {
+    const tr = tb.insertRow();
+    const c = (t, cls) => { const td = tr.insertCell(); if (cls) td.className = cls; td.textContent = t; return td; };
+    c(r.item, 'wrap');
+    c(O.qty(r.actual), 'num');
+    c(O.qty(r.system), 'num');
+    c(r.gap == null ? '—' : O.plus(r.gap), 'num wrh-rp' + (r.gap < 0 ? ' neg' : r.gap > 0 ? ' pos' : ''));
+    c(r.unit, 'muted');
+    c(O.rp(r.price), 'num muted');
+    c(O.rp(r.value), 'num wrh-rp' + O.tone(r.value));
+  }
 });
