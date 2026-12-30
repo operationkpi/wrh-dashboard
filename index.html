@@ -105,6 +105,7 @@
 .wrh-bar.over > i { background: var(--w-bad); }
 .wrh-bar.high > i { background: var(--w-warn); }
 .wrh-stores { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+@media (min-width: 1200px) { .wrh-stores { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); } }
 .wrh-store {
   all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 12px; padding: 16px; border-radius: 20px;
   background: var(--w-tile); border: 1px solid var(--w-line); font: inherit; color: var(--w-fg); min-width: 0;
@@ -291,7 +292,7 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
     </button>
     <button class="wrh-ov" type="button" data-open="sec-space" aria-controls="sec-space">
       <span class="hd"><span class="wrh-secn">2</span>Space Occupancy<span class="go">Open details →</span></span>
-      <span class="hero"><span class="num" data-draw="space_overall_pct" data-source="space" data-field="pct" data-where="kind=overall">—</span><span class="cap">full overall (excl. CT I) · <b data-draw="space_alert">—</b></span></span>
+      <span class="hero"><span class="num" data-draw="space_overall_pct" data-source="space" data-field="pct" data-where="kind=overall">—</span><span class="cap">full overall (excl. CT I, Dried) · <b data-draw="space_alert">—</b></span></span>
       <span class="wrh-mini bars" data-draw="space_mini" data-source="space"></span>
       <span class="wrh-upd" data-draw="updated" data-sec="space"></span>
     </button>
@@ -417,7 +418,7 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
   <section class="wrh-tile wrh-overall" id="space-overall">
     <div class="big" data-draw="space_overall_pct" data-source="space" data-field="pct" data-where="kind=overall">—</div>
     <div class="meta">
-      <h2>Overall (Excl. CT I)</h2>
+      <h2>Overall (Excl. CT I and Dried)</h2>
       <div class="wrh-bar" data-draw="space_overall_bar"></div>
       <p><b data-draw="space_overall_used" data-source="space" data-field="used_m3" data-where="kind=overall">—</b> m³ used of <b data-draw="space_overall_cap" data-source="space" data-field="capacity_m3" data-where="kind=overall">—</b> m³ usable space (80-85% rule).</p>
       <div class="wrh-legend"><span><i style="background:var(--w-accent)"></i>Under 85%</span><span><i style="background:var(--w-warn)"></i>85-100%</span><span><i style="background:var(--w-bad)"></i>Over the limit</span></div>
@@ -591,11 +592,11 @@ html, body { margin: 0; background: #000000; min-height: 100%; }
   <p class="wrh-foot">Graphs from the "Warehouse Performance Dashboard" Google Slides.</p>
   </section>
 </div>
-<script src="config.js?v=20261230-11"></script>
-<script src="dash.js?v=20261230-11"></script>
-<script src="loaders.js?v=20261230-11"></script>
-<script src="app.js?v=20261230-11"></script>
-<script src="updated.js?v=20261230-11"></script>
+<script src="config.js?v=20261230-12"></script>
+<script src="dash.js?v=20261230-12"></script>
+<script src="loaders.js?v=20261230-12"></script>
+<script src="app.js?v=20261230-12"></script>
+<script src="updated.js?v=20261230-12"></script>
 <script>
 dash.draw('errors', (el) => {
   const msgs = [];

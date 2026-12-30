@@ -183,7 +183,9 @@ window.wrhSpace.icon = (name) => {
   svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.7');
   svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.setAttribute('aria-hidden', 'true');
   const cold = /^CS/i.test(name);
-  const paths = cold
+  const paths = name === 'DRIED'
+    ? ['M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z', 'M3.5 7.5L12 12l8.5-4.5', 'M12 12v9', 'M7.7 5.3l8.5 4.5']
+    : cold
     ? ['M4 4h16v16H4z', 'M12 7v10', 'M7.7 9.5l8.6 5', 'M16.3 9.5l-8.6 5', 'M10.5 7.5L12 9l1.5-1.5', 'M10.5 16.5L12 15l1.5 1.5']
     : ['M2.5 7.5h19v10h-19z', 'M2.5 7.5L5 5h14l2.5 2.5', 'M6 10v5', 'M9.3 10v5', 'M12.6 10v5', 'M15.9 10v5', 'M19 10v5'];
   for (const d of paths) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); svg.append(p); }
@@ -225,17 +227,19 @@ dash.draw('space_cards', (el) => {
     const top = document.createElement('div'); top.className = 'top';
     const ic = document.createElement('span'); ic.className = 'wrh-ico'; ic.append(window.wrhSpace.icon(s.storage));
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = s.storage;
-    const kd = document.createElement('span'); kd.className = 'kind'; kd.textContent = /^CS/i.test(s.storage) ? 'Cold storage' : 'Container';
+    const kd = document.createElement('span'); kd.className = 'kind'; kd.textContent = /^CS/i.test(s.storage) ? 'Cold storage' : s.storage === 'DRIED' ? 'Dry goods' : 'Container';
     nm.append(kd); top.append(ic, nm);
+    const sized = s.pct != null; // DRIED has no space size in the sheet, so it shows m³ only
     const lvl = window.wrhSpace.level(s.pct);
     const pct = document.createElement('div'); pct.className = 'pct ' + lvl;
-    pct.dataset.source = 'space'; pct.dataset.field = 'pct';
+    pct.dataset.source = 'space'; pct.dataset.field = sized ? 'pct' : 'used_m3';
     pct.dataset.where = 'kind=storage&storage=' + encodeURIComponent(s.storage);
-    pct.textContent = window.wrhSpace.fmt(s.pct, 1) + '%';
+    pct.textContent = sized ? window.wrhSpace.fmt(s.pct, 1) + '%' : window.wrhSpace.fmt(s.used_m3, 1) + ' m³';
     const bar = document.createElement('div'); bar.className = 'wrh-bar ' + lvl;
+    if (!sized) bar.style.visibility = 'hidden';
     const fill = document.createElement('i'); fill.style.width = Math.min(100, Math.max(0, s.pct)) + '%'; bar.append(fill);
     const sub = document.createElement('div'); sub.className = 'sub';
-    const a = document.createElement('span'); a.textContent = window.wrhSpace.fmt(s.used_m3, 2) + ' / ' + window.wrhSpace.fmt(s.capacity_m3, 2) + ' m³';
+    const a = document.createElement('span'); a.textContent = sized ? window.wrhSpace.fmt(s.used_m3, 2) + ' / ' + window.wrhSpace.fmt(s.capacity_m3, 2) + ' m³' : 'Space size not in the sheet';
     const st = document.createElement('span'); st.textContent = lvl === 'over' ? 'Over the limit' : lvl === 'high' ? 'Almost full' : '';
     sub.append(a, st);
     const br = document.createElement('div'); br.className = 'brands'; br.textContent = s.brands || ' ';
@@ -310,7 +314,7 @@ dash.draw('space_mini', (el) => {
   const d = dash.data('space');
   el.replaceChildren();
   if (d.status !== 'ok') return;
-  const stores = d.data.filter((r) => r.kind === 'storage').sort((a, b) => b.pct - a.pct);
+  const stores = d.data.filter((r) => r.kind === 'storage').sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
   for (const s of stores) {
     const r = document.createElement('span'); r.className = 'r';
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.storage;
@@ -320,7 +324,11 @@ dash.draw('space_mini', (el) => {
     const p = document.createElement('span'); p.className = 'p ' + lvl;
     p.dataset.source = 'space'; p.dataset.field = 'pct'; p.dataset.where = 'kind=storage&storage=' + encodeURIComponent(s.storage);
     p.textContent = window.wrhSpace.fmt(s.pct, 1) + '%';
-    r.append(nm, bar, p);
+    if (s.pct == null) {
+      p.dataset.field = 'used_m3'; p.style.gridColumn = '2 / -1';
+      p.textContent = window.wrhSpace.fmt(s.used_m3, 1) + ' m³ used';
+      r.append(nm, p);
+    } else r.append(nm, bar, p);
     el.append(r);
   }
 });

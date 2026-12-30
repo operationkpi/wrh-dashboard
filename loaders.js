@@ -120,7 +120,7 @@ window.wrhFile = (function () {
 })();
 
 // CS IIA and CS IIB are shown as one storage, CS II. CT IIIA and CT IIIB are shown as CT III.
-window.wrhStore = (name) => String(name == null ? '' : name).trim().replace(/^(CS II|CT III)\s*[AB]\b.*$/i, '$1');
+window.wrhStore = (name) => String(name == null ? '' : name).trim().replace(/^(CS II|CT III)\s*[AB]\b.*$/i, '$1').replace(/^dried$/i, 'DRIED');
 
 // ---------- Section 1: SOs waiting (Source Transit) ----------
 dash.loader('so_waiting', {
@@ -212,7 +212,7 @@ dash.loader('space', {
     const r3 = (v) => Math.round(v * 1000) / 1000;
     const r1 = (v) => Math.round(v * 10) / 10;
     const lines = Object.keys(grid).map(Number).sort((a, b) => a - b).map((n) => grid[n]);
-    const storeRow = (key, kind, storage, {u, cap, brands}) => ({key, kind, storage, item: '', used_m3: r3(u), capacity_m3: r3(cap), pct: r1((u / cap) * 100), share_pct: null, qty: null, unit: '', multi: '', brands: brands.join(', ')});
+    const storeRow = (key, kind, storage, {u, cap, brands}) => ({key, kind, storage, item: '', used_m3: r3(u), capacity_m3: cap ? r3(cap) : null, pct: cap ? r1((u / cap) * 100) : null, share_pct: null, qty: null, unit: '', multi: '', brands: brands.join(', ')});
 
     const used = {};
     const stores = new Map(), items = new Map();
@@ -228,6 +228,13 @@ dash.loader('space', {
       s.u += u; s.cap += cap; s.brands.push(...brands);
       stores.set(store, s);
       used[store] = s.u;
+    }
+    // DRIED has stock but no row (no space size) in the table: show its volume without a percentage.
+    // Once the table gets a DRIED row with a size, that row is used instead.
+    if (!stores.has('DRIED')) {
+      let u = 0;
+      for (const r of lines) if (window.wrhStore(r[STORE]) === 'DRIED' && num(r[CBM]) > 0) u += r[CBM];
+      if (u > 0) { stores.set('DRIED', {u, cap: null, brands: []}); used.DRIED = u; }
     }
     for (const [store, s] of stores) out.push(storeRow('storage|' + store, 'storage', store, s));
     if (!Object.keys(used).length) throw new Error('No storage was found in the CBM tab.');
