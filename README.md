@@ -19,3 +19,5 @@ To try other links without editing: `index.html?data=<link 1>&list=<link 2>`.
 - `dash.js`: loads the sheets and redraws the page
 - `loaders.js`: turns the sheets into rows
 - `app.js`: counts, lists and cards
+
+When you change any `.js` file, also change the `?v=` number on the script tags in `index.html`. Browsers keep old files for about 10 minutes, and a new page with old scripts shows empty sections.
