@@ -132,7 +132,7 @@
 .wrh-mini { display: grid; gap: 6px; }
 .wrh-mini .r { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 12.5px; padding: 7px 10px; border-radius: 10px; background: var(--w-tile-2); }
 .wrh-mini .r b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.wrh-mini.bars .r { grid-template-columns: 7.5em minmax(0, 1fr) 3.6em; }
+.wrh-mini.bars .r { grid-template-columns: 9em minmax(0, 1fr) 3.6em; }
 .wrh-mini.bars .wrh-bar { height: 6px; }
 .wrh-mini.bars .p { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .wrh-mini.bars .p.over { color: var(--w-bad); } .wrh-mini.bars .p.high { color: var(--w-warn); }
@@ -196,8 +196,29 @@
 .wrh-wkstats b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wrh-note { margin: 0; padding: 14px 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--w-accent) 45%, var(--w-line)); background: color-mix(in srgb, var(--w-accent) 8%, var(--w-tile)); font-size: 13px; display: grid; gap: 10px; }
 .wrh-upd { color: var(--w-muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.wrh-ov .wrh-upd { align-self: end; margin-top: auto; }
+.wrh-ov .wrh-upd { align-self: flex-start; margin-top: auto; }
 .wrh-sec .wrh-upd { margin-left: auto; }
+/* Overview layout: SO Breakdown over Nilai Persediaan on the left, Space Occupancy and Opname History tall beside them,
+   In-Out Weekly and Weekly Report as wide cards below. Rows stretch a little so no card ends in empty space. */
+.wrh-overview { grid-template-columns: minmax(0, 1fr); }
+.wrh-ov { display: flex; flex-direction: column; }
+.wrh-ov .wrh-mini { flex: 1; grid-auto-rows: minmax(33px, 1fr); }
+@media (min-width: 720px) {
+  .wrh-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "so space" "inventory space" "opname opname" "inout weekly"; }
+  .wrh-ov[data-open="sec-so"] { grid-area: so; }
+  .wrh-ov[data-open="sec-space"] { grid-area: space; }
+  .wrh-ov[data-open="sec-opname"] { grid-area: opname; }
+  .wrh-ov[data-open="sec-inventory"] { grid-area: inventory; }
+  .wrh-ov[data-open="sec-inout"] { grid-area: inout; }
+  .wrh-ov[data-open="sec-weekly"] { grid-area: weekly; }
+}
+@media (min-width: 1080px) {
+  .wrh-overview { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "so so space space opname opname" "inventory inventory space space opname opname" "inout inout inout weekly weekly weekly"; }
+  .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .wrh-mini { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 10px; }
+  .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .r { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 4px; padding: 12px 14px; }
+  .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .r .nm { white-space: normal; }
+  .wrh-ov:is([data-open="sec-inout"], [data-open="sec-weekly"]) .r b { font-size: 18px; line-height: 1.2; }
+}
 .wrh-foot { color: var(--w-muted); font-size: 11.5px; }
 @media (max-width: 520px) { .wrh { padding-top: 20px; } .wrh-head { padding: 16px; } .wrh-brand { gap: 14px; } .wrh-logo { height: 84px; } .wrh-tile { padding: 16px; border-radius: 18px; } }
 html, body { margin: 0; background: #000000; min-height: 100%; }
