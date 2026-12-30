@@ -344,13 +344,14 @@ dash.calc('opname_sessions', {
     const by = new Map();
     for (const r of rows) {
       let s = by.get(r.code);
-      if (!s) by.set(r.code, s = {code: r.code, from: '', to: '', items: 0, match: 0, short: 0, over: 0, none: 0, short_rp: 0, over_rp: 0, unpriced: 0});
+      if (!s) by.set(r.code, s = {code: r.code, from: '', to: '', items: 0, match: 0, short: 0, over: 0, none: 0, short_rp: 0, over_rp: 0, unpriced: 0, sys_qty: 0, gap_qty: 0});
       if (r.date) {
         if (!s.from || r.date < s.from) s.from = r.date;
         if (r.date > s.to) s.to = r.date;
       }
       s.items++;
       s[r.result]++;
+      if (r.gap != null) { s.sys_qty += r.system || 0; s.gap_qty += Math.abs(r.gap); }
       if (r.result === 'short' || r.result === 'over') {
         if (r.value == null) s.unpriced++;
         else if (r.value < 0) s.short_rp += r.value;
@@ -360,7 +361,9 @@ dash.calc('opname_sessions', {
     return [...by.values()].map((s) => {
       const compared = s.items - s.none;
       const priced = s.short + s.over - s.unpriced;
-      return {...s, compared, pct: compared ? (s.match / compared) * 100 : null, net: priced || (compared && !s.unpriced) ? s.short_rp + s.over_rp : null};
+      // Accuracy: how close the system quantity was to the actual count. Short and over both count as wrong, they don't cancel out.
+      const acc = s.sys_qty > 0 ? Math.max(0, 1 - s.gap_qty / s.sys_qty) * 100 : null;
+      return {...s, acc, compared, pct: compared ? (s.match / compared) * 100 : null, net: priced || (compared && !s.unpriced) ? s.short_rp + s.over_rp : null};
     }).sort((a, b) => b.to.localeCompare(a.to) || b.code.localeCompare(a.code, 'en', {numeric: true}));
   },
 });
@@ -393,7 +396,8 @@ window.wrhOpname.current = () => {
   return (list && (list.find((s) => s.code === window.wrhOpname.sel) || list[0])) || null;
 };
 
-dash.draw('opname_pct', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s && s.pct != null ? window.wrhSpace.fmt(s.pct, 1) + '%' : '—'; });
+window.wrhOpname.pc = (n) => (n == null ? '—' : window.wrhSpace.fmt(n, 1) + '%');
+dash.draw('opname_acc', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = window.wrhOpname.pc(s ? s.acc : null); });
 dash.draw('opname_latest', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s ? s.code : '—'; });
 dash.draw('opname_latest_date', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s ? window.wrhOpname.dates(s) : ''; });
 dash.draw('opname_mini', (el) => {
@@ -402,7 +406,8 @@ dash.draw('opname_mini', (el) => {
     const r = document.createElement('span'); r.className = 'r';
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.code;
     const b = document.createElement('b'); b.className = 'wrh-rp' + window.wrhOpname.tone(s.net); b.textContent = window.wrhOpname.rp(s.net);
-    r.append(nm, b); el.append(r);
+    const a = document.createElement('b'); a.textContent = window.wrhOpname.pc(s.acc);
+    r.append(nm, a, b); el.append(r);
   }
 });
 
@@ -411,14 +416,14 @@ dash.draw('opname_sessions', (tb) => {
   const hadFocus = tb.contains(document.activeElement) ? document.activeElement.dataset.code : null;
   tb.replaceChildren();
   if (d.status !== 'ok') {
-    const td = tb.insertRow().insertCell(); td.colSpan = 7; td.className = 'wrh-empty';
+    const td = tb.insertRow().insertCell(); td.colSpan = 8; td.className = 'wrh-empty';
     td.textContent = d.status === 'loading' ? 'Loading opnames…' : 'The Opname tab did not load.';
     return;
   }
   const cur = window.wrhOpname.current();
   const shown = window.wrhOpname.shown();
   if (!shown.length) {
-    const td = tb.insertRow().insertCell(); td.colSpan = 7; td.className = 'wrh-empty';
+    const td = tb.insertRow().insertCell(); td.colSpan = 8; td.className = 'wrh-empty';
     td.textContent = 'No opname for this storage and month.';
     return;
   }
@@ -431,6 +436,7 @@ dash.draw('opname_sessions', (tb) => {
     c('', 'mono').append(b);
     c(window.wrhOpname.dates(s), 'mono');
     c(s.items, 'num');
+    c(window.wrhOpname.pc(s.acc), 'num');
     const w = document.createElement('div'); w.className = 'wrh-share';
     const bar = document.createElement('div'); bar.className = 'wrh-bar';
     const fill = document.createElement('i'); fill.style.width = (s.pct || 0) + '%'; bar.append(fill);
@@ -492,7 +498,7 @@ dash.draw('opname_title', (el) => {
   el.replaceChildren();
   if (!s) { el.textContent = '—'; return; }
   const a = document.createElement('span'); a.className = 'wrh-accent'; a.textContent = s.code;
-  el.append(a, document.createTextNode(' · ' + window.wrhOpname.dates(s) + ' · net ' + window.wrhOpname.rp(s.net)));
+  el.append(a, document.createTextNode(' · ' + window.wrhOpname.dates(s) + (s.acc == null ? '' : ' · ' + window.wrhOpname.pc(s.acc) + ' accurate') + ' · net ' + window.wrhOpname.rp(s.net)));
 });
 dash.draw('opname_filters', (el) => {
   const s = window.wrhOpname.current();
