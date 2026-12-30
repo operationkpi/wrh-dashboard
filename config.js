@@ -1,8 +1,9 @@
-// The two Google Sheets, shared as "Anyone with the link can view".
-// soUrl:    "WRH - Dashboard" sheet as Excel (the page reads its Source Transit tab).
-// spaceUrl: "CBM Project Warehouse" sheet, whole workbook as Excel (needs Raw Stock(!) and Space Occupancy tabs).
-// "Publish to web" links (CSV / XLSX) also work here.
+// Google Sheets the page reads, shared as "Anyone with the link can view".
+// dataUrl:   "Warehouse Dashboard" sheet as Excel: SO Breakdown tab (SO totals), CBM tab (space occupancy)
+//            and Opname tab (stock count history).
+// soListUrl: old "WRH - Dashboard" sheet as Excel. Only its Source Transit tab is used, for the list of SOs
+//            behind each total and the per-gudang counts, because the new sheet holds totals only.
 window.WRH_CONFIG = {
-  soUrl: 'https://docs.google.com/spreadsheets/d/1K0LeyGgUqvx9g0XjuB6IZldNvgo2gUrzOPhykOY5AQ8/export?format=xlsx',
-  spaceUrl: 'https://docs.google.com/spreadsheets/d/1xpEtz2wnKa11lAnPKLr6P_NjrqD1ZGy_XD56WXsiVbE/export?format=xlsx',
+  dataUrl: 'https://docs.google.com/spreadsheets/d/1tZu5Bk-bjXvagP5_LMuNfBsZNT9kGt67Km6OLFvbxdI/export?format=xlsx',
+  soListUrl: 'https://docs.google.com/spreadsheets/d/1K0LeyGgUqvx9g0XjuB6IZldNvgo2gUrzOPhykOY5AQ8/export?format=xlsx',
 };

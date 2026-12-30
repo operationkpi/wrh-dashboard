@@ -9,8 +9,10 @@
   const cfg = window.WRH_CONFIG || {};
   const qs = new URLSearchParams(location.search);
   const urls = {
-    so_waiting: qs.get('so') || cfg.soUrl || '',
-    space: qs.get('space') || cfg.spaceUrl || '',
+    so_summary: qs.get('data') || cfg.dataUrl || '',
+    space: qs.get('data') || cfg.dataUrl || '',
+    opname: qs.get('data') || cfg.dataUrl || '',
+    so_waiting: qs.get('list') || cfg.soListUrl || '',
   };
 
   function data(id) {
@@ -47,6 +49,21 @@
     requestAnimationFrame(() => { pending = false; redrawAll(); });
   }
 
+  // Sections that read the same sheet share one download.
+  const inflight = {};
+  function download(url) {
+    if (!inflight[url]) inflight[url] = fetchBytes(url).finally(() => { delete inflight[url]; });
+    return inflight[url];
+  }
+  async function fetchBytes(url) {
+    const sep = url.includes('?') ? '&' : '?';
+    let res;
+    try { res = await fetch(url + sep + '_t=' + Date.now(), {cache: 'no-store'}); }
+    catch (e) { throw new Error('Google refused the request. Check the sheet is shared as "Anyone with the link can view".'); }
+    if (!res.ok) throw new Error('Google answered ' + res.status + '. Check the sheet is shared as "Anyone with the link can view".');
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
   async function refresh(id) {
     const fn = loaders[id];
     if (!fn) return;
@@ -61,12 +78,7 @@
     else state[id] = {status: 'loading', data: [], refreshing: false};
     schedule();
     try {
-      const sep = url.includes('?') ? '&' : '?';
-      let res;
-      try { res = await fetch(url + sep + '_t=' + Date.now(), {cache: 'no-store'}); }
-      catch (e) { throw new Error('Google refused the request. Check the sheet is shared as "Anyone with the link can view".'); }
-      if (!res.ok) throw new Error('Google answered ' + res.status + '. Check the sheet is shared as "Anyone with the link can view".');
-      const bytes = new Uint8Array(await res.arrayBuffer());
+      const bytes = await download(url);
       const out = await fn({bytes});
       const rows = Array.isArray(out) ? out : out.rows;
       state[id] = {status: 'ok', data: rows, columns: out.columns || [], refreshing: false, at: new Date()};

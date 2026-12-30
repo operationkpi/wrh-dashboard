@@ -1,31 +1,24 @@
-// Same rules as the Piv Table formulas (COUNTIFS on Source Transit, status = Menunggu diproses).
+// SO totals come from the SO Breakdown tab of the Warehouse Dashboard sheet.
 dash.calc('status_breakdown', {
-  inputs: ['so_waiting'],
+  inputs: ['so_summary'],
   title: 'Breakdown Status SO',
-  description: 'Counts of waiting SOs, using the same rules as the Piv Table tab.',
-  fn: (so) => {
-    const approved = (r) => String(r.approved).toUpperCase() === 'TRUE';
-    const reqClose = (r) => r.req_close === 'Req Close';
-    const inList = (r) => r.in_so_list === 'Ada';
-    return [
-      {key: 'waiting', label: 'Menunggu diproses', n: so.length},
-      {key: 'req_close', label: 'Pengajuan Tutup Tapi Belum Ditutup', n: so.filter((r) => reqClose(r)).length},
-      {key: 'after_cutoff', label: 'SO Masuk Setelah Cut Off', n: so.filter((r) => !reqClose(r) && !inList(r)).length},
-      {key: 'not_approved', label: 'Belum Approve', n: so.filter((r) => !approved(r) && !reqClose(r) && inList(r)).length},
-      {key: 'ready', label: 'SO Yang Bisa Diproses', n: so.filter((r) => approved(r) && !reqClose(r)).length},
-    ];
-  },
+  description: 'Counts of waiting SOs, from the SO Breakdown tab.',
+  fn: (rows) => [
+    ['waiting', 'Menunggu diproses'],
+    ['req_close', 'Pengajuan Tutup Tapi Belum Ditutup'],
+    ['after_cutoff', 'SO Masuk Setelah Cut Off'],
+    ['not_approved', 'Belum Approve'],
+    ['ready', 'SO Yang Bisa Diproses'],
+  ].map(([key, label]) => ({key, label, n: (rows.find((r) => r.label === label) || {n: null}).n})),
 });
 dash.calc('by_category', {
-  inputs: ['so_waiting'],
+  inputs: ['so_summary'],
   title: 'Ready to process by category',
-  description: 'SO Yang Bisa Diproses (approved, no close request) counted by Cat.',
-  fn: (so) => {
-    const ready = so.filter((r) => String(r.approved).toUpperCase() === 'TRUE' && r.req_close !== 'Req Close');
-    const cats = ['Ch Jantho', 'Ch SBG', 'Ch PDJ', 'Ch SGL', 'Ch MBO', 'HORECA', 'MT/GT/KIOS'];
-    return cats.map((category) => ({category, n: ready.filter((r) => r.category === category).length}));
-  },
+  description: 'SO Yang Bisa Diproses by Cat, from the SO Breakdown tab.',
+  fn: (rows) => ['Ch Jantho', 'Ch SBG', 'Ch PDJ', 'Ch SGL', 'Ch MBO', 'HORECA', 'MT/GT/KIOS']
+    .map((category) => ({category, n: (rows.find((r) => r.label === category) || {n: null}).n})),
 });
+// Counted from the SO list: the SO Breakdown tab has one "CT III" row, while the data uses CT IIIA and CT IIIB.
 dash.calc('by_gudang', {
   inputs: ['so_waiting'],
   title: 'Ready to process by gudang',
@@ -79,24 +72,24 @@ document.querySelectorAll('#wrh-q').forEach((inp) => {
   inp.addEventListener('input', () => { window.wrh.q = inp.value; dash.draw('detail_rows'); dash.draw('detail_title'); });
 });
 wrhMarkSelected();
+const WRH_SETS = ['so_summary', 'space', 'opname', 'so_waiting'];
+function wrhRefreshAll() { WRH_SETS.forEach((id) => dash.refresh(id)); }
 document.querySelectorAll('#wrh-refresh').forEach((btn) => {
-  btn.addEventListener('click', () => { dash.refresh('so_waiting'); dash.refresh('space'); });
+  btn.addEventListener('click', wrhRefreshAll);
 });
 // Re-read the sheet every 5 minutes while the page is open and visible.
-setInterval(() => { if (document.visibilityState === 'visible') { dash.refresh('so_waiting'); dash.refresh('space'); } }, 5 * 60 * 1000);
+setInterval(() => { if (document.visibilityState === 'visible') wrhRefreshAll(); }, 5 * 60 * 1000);
 dash.onData(() => {
-  const d = dash.data('so_waiting');
-  const e = dash.data('space');
-  document.querySelectorAll('#wrh-refresh').forEach((b) => { b.disabled = d.status === 'loading' || !!d.refreshing || e.status === 'loading' || !!e.refreshing; });
+  const busy = WRH_SETS.map((id) => dash.data(id)).some((d) => d.status === 'loading' || d.refreshing);
+  document.querySelectorAll('#wrh-refresh').forEach((b) => { b.disabled = busy; });
 });
 dash.draw('freshness', (el) => {
-  const d = dash.data('so_waiting');
-  const e = dash.data('space');
-  if (d.status === 'loading' || d.refreshing || e.status === 'loading' || e.refreshing) { el.textContent = 'Reading the sheets…'; return; }
-  if (d.status === 'missing' || e.status === 'missing') { el.textContent = 'Sheet link not set yet'; return; }
-  if (d.status !== 'ok' || e.status !== 'ok') { el.textContent = 'Could not read a sheet'; return; }
-  const at = d.at && e.at ? (d.at < e.at ? d.at : e.at) : new Date();
-  el.textContent = (d.stale || e.stale ? 'Last read at ' : 'Live from Google Sheets · read at ') + window.wrhFmt.hm(at);
+  const all = WRH_SETS.map((id) => dash.data(id));
+  if (all.some((d) => d.status === 'loading' || d.refreshing)) { el.textContent = 'Reading the sheets…'; return; }
+  if (all.some((d) => d.status === 'missing')) { el.textContent = 'Sheet link not set yet'; return; }
+  if (all.some((d) => d.status !== 'ok')) { el.textContent = 'Could not read a sheet'; return; }
+  const at = all.map((d) => d.at).reduce((a, b) => (a < b ? a : b));
+  el.textContent = (all.some((d) => d.stale) ? 'Last read at ' : 'Live from Google Sheets · read at ') + window.wrhFmt.hm(at);
 });
 
 function wrhNum(el, src, key, field) {
@@ -105,6 +98,7 @@ function wrhNum(el, src, key, field) {
   el.classList.remove('dash-skeleton');
   if (d.status !== 'ok' || !Array.isArray(d.data)) { el.textContent = '—'; return null; }
   const row = d.data.find((r) => r[field] === key);
+  if (row && row.n == null) { el.textContent = '—'; return null; }
   el.textContent = row ? String(row.n) : '0';
   return row ? row.n : 0;
 }
@@ -305,7 +299,7 @@ function wrhOpen(id, scroll) {
   if (scroll) { const el = document.getElementById(id); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 }
 document.querySelectorAll('.wrh [data-open]').forEach((b) => b.addEventListener('click', () => wrhOpen(b.dataset.open, true)));
-wrhOpen((location.hash || '').slice(1) === 'sec-space' ? 'sec-space' : 'sec-so', false);
+wrhOpen(['sec-space', 'sec-opname'].find((id) => id === location.hash.slice(1)) || 'sec-so', false);
 
 dash.draw('space_mini', (el) => {
   const d = dash.data('space');
@@ -334,4 +328,148 @@ dash.draw('space_alert', (el) => {
   if (over) parts.push(over + ' over the limit');
   if (high) parts.push(high + ' almost full');
   el.textContent = parts.length ? parts.join(', ') : 'all storages under 85%';
+});
+
+// Section 3: Opname History
+dash.calc('opname_sessions', {
+  inputs: ['opname'],
+  title: 'Opname history',
+  description: 'One line per opname Code, newest first.',
+  fn: (rows) => {
+    const by = new Map();
+    for (const r of rows) {
+      let s = by.get(r.code);
+      if (!s) by.set(r.code, s = {code: r.code, from: '', to: '', items: 0, match: 0, short: 0, over: 0, none: 0, short_rp: 0, over_rp: 0, unpriced: 0});
+      if (r.date) {
+        if (!s.from || r.date < s.from) s.from = r.date;
+        if (r.date > s.to) s.to = r.date;
+      }
+      s.items++;
+      s[r.result]++;
+      if (r.result === 'short' || r.result === 'over') {
+        if (r.value == null) s.unpriced++;
+        else if (r.value < 0) s.short_rp += r.value;
+        else s.over_rp += r.value;
+      }
+    }
+    return [...by.values()].map((s) => {
+      const compared = s.items - s.none;
+      const priced = s.short + s.over - s.unpriced;
+      return {...s, compared, pct: compared ? (s.match / compared) * 100 : null, net: priced || (compared && !s.unpriced) ? s.short_rp + s.over_rp : null};
+    }).sort((a, b) => b.to.localeCompare(a.to) || b.code.localeCompare(a.code, 'en', {numeric: true}));
+  },
+});
+
+window.wrhOpname = {sel: null, result: 'all', q: ''};
+window.wrhOpname.rp = (n) => (n == null ? '—' : (Math.round(n) < 0 ? '-' : '') + 'Rp' + Math.abs(Math.round(n)).toLocaleString('id-ID'));
+window.wrhOpname.qty = (n) => (n == null ? '—' : n.toLocaleString('id-ID', {maximumFractionDigits: 3}));
+window.wrhOpname.plus = (n) => (n > 0 ? '+' : '') + window.wrhOpname.qty(n);
+window.wrhOpname.tone = (n) => (n == null || Math.round(n) === 0 ? '' : n < 0 ? ' neg' : ' pos');
+window.wrhOpname.dates = (s) => {
+  const from = window.wrh.date(s.from), to = window.wrh.date(s.to);
+  return from === to ? to : (from.slice(-4) === to.slice(-4) ? from.slice(0, -5) : from) + ' - ' + to;
+};
+window.wrhOpname.sessions = () => { const d = dash.data('opname_sessions'); return d.status === 'ok' ? d.data : null; };
+window.wrhOpname.current = () => {
+  const list = window.wrhOpname.sessions();
+  return list ? list.find((s) => s.code === window.wrhOpname.sel) || list[0] : null;
+};
+
+dash.draw('opname_pct', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s && s.pct != null ? window.wrhSpace.fmt(s.pct, 1) + '%' : '—'; });
+dash.draw('opname_latest', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s ? s.code : '—'; });
+dash.draw('opname_latest_date', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s ? window.wrhOpname.dates(s) : ''; });
+dash.draw('opname_mini', (el) => {
+  el.replaceChildren();
+  for (const s of (window.wrhOpname.sessions() || []).slice(0, 5)) {
+    const r = document.createElement('span'); r.className = 'r';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.code;
+    const b = document.createElement('b'); b.className = 'wrh-rp' + window.wrhOpname.tone(s.net); b.textContent = window.wrhOpname.rp(s.net);
+    r.append(nm, b); el.append(r);
+  }
+});
+
+dash.draw('opname_sessions', (tb) => {
+  const d = dash.data('opname_sessions');
+  const hadFocus = tb.contains(document.activeElement) ? document.activeElement.dataset.code : null;
+  tb.replaceChildren();
+  if (d.status !== 'ok') {
+    const td = tb.insertRow().insertCell(); td.colSpan = 7; td.className = 'wrh-empty';
+    td.textContent = d.status === 'loading' ? 'Loading opnames…' : 'The Opname tab did not load.';
+    return;
+  }
+  const cur = window.wrhOpname.current();
+  for (const s of d.data) {
+    const tr = tb.insertRow();
+    tr.className = 'pick' + (s === cur ? ' is-on' : '');
+    const c = (t, cls) => { const td = tr.insertCell(); if (cls) td.className = cls; td.textContent = t; return td; };
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wrh-link'; b.textContent = s.code; b.dataset.code = s.code;
+    b.setAttribute('aria-pressed', s === cur ? 'true' : 'false');
+    c('', 'mono').append(b);
+    c(window.wrhOpname.dates(s), 'mono');
+    c(s.items, 'num');
+    const w = document.createElement('div'); w.className = 'wrh-share';
+    const bar = document.createElement('div'); bar.className = 'wrh-bar';
+    const fill = document.createElement('i'); fill.style.width = (s.pct || 0) + '%'; bar.append(fill);
+    const sp = document.createElement('span'); sp.textContent = s.pct == null ? '—' : window.wrhSpace.fmt(s.pct, 1) + '%';
+    w.append(bar, sp); c('').append(w);
+    c(s.net == null ? '—' : window.wrhOpname.rp(s.short_rp), 'num');
+    c(s.net == null ? '—' : window.wrhOpname.rp(s.over_rp), 'num');
+    c(window.wrhOpname.rp(s.net), 'num wrh-rp' + window.wrhOpname.tone(s.net));
+    tr.addEventListener('click', () => {
+      window.wrhOpname.sel = s.code;
+      ['opname_sessions', 'opname_title', 'opname_filters', 'opname_rows'].forEach((n) => dash.draw(n));
+      document.getElementById('opname-list').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    });
+    if (hadFocus === s.code) b.focus({preventScroll: true});
+  }
+});
+
+function wrhOpnameItems() {
+  const d = dash.data('opname'), cur = window.wrhOpname.current();
+  return d.status === 'ok' && cur ? d.data.filter((r) => r.code === cur.code) : [];
+}
+dash.draw('opname_title', (el) => {
+  const s = window.wrhOpname.current();
+  el.replaceChildren();
+  if (!s) { el.textContent = '—'; return; }
+  const a = document.createElement('span'); a.className = 'wrh-accent'; a.textContent = s.code;
+  el.append(a, document.createTextNode(' · ' + window.wrhOpname.dates(s) + ' · net ' + window.wrhOpname.rp(s.net)));
+});
+dash.draw('opname_filters', (el) => {
+  const s = window.wrhOpname.current();
+  el.querySelectorAll('[data-result]').forEach((b) => {
+    const k = b.dataset.result, on = k === window.wrhOpname.result;
+    b.querySelector('.wrh-c').textContent = s ? (k === 'all' ? s.items : s[k]) : '—';
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+});
+document.querySelectorAll('.wrh [data-result]').forEach((b) => b.addEventListener('click', () => {
+  window.wrhOpname.result = b.dataset.result;
+  dash.draw('opname_filters'); dash.draw('opname_rows');
+}));
+document.getElementById('wrh-oq').addEventListener('input', (e) => { window.wrhOpname.q = e.target.value; dash.draw('opname_rows'); });
+
+dash.draw('opname_rows', (tb) => {
+  const d = dash.data('opname'), O = window.wrhOpname;
+  tb.replaceChildren();
+  const msg = (t) => { const td = tb.insertRow().insertCell(); td.colSpan = 7; td.className = 'wrh-empty'; td.textContent = t; };
+  if (d.status !== 'ok') { msg(d.status === 'loading' ? 'Loading items…' : 'The Opname tab did not load.'); return; }
+  const q = O.q.trim().toLowerCase();
+  const rows = wrhOpnameItems().filter((r) => (O.result === 'all' || r.result === O.result) && (!q || r.item.toLowerCase().includes(q)));
+  if (!rows.length) { msg('No items match this filter.'); return; }
+  // Biggest value first; gaps without a price next, then matches, then items without a result.
+  const rank = (r) => (r.result === 'none' ? 3 : r.result === 'match' ? 2 : r.value == null ? 1 : 0);
+  rows.sort((a, b) => rank(a) - rank(b) || Math.abs(b.value || 0) - Math.abs(a.value || 0) || Math.abs(b.gap || 0) - Math.abs(a.gap || 0) || a.item.localeCompare(b.item));
+  for (const r of rows) {
+    const tr = tb.insertRow();
+    const c = (t, cls) => { const td = tr.insertCell(); if (cls) td.className = cls; td.textContent = t; return td; };
+    c(r.item, 'wrap');
+    c(O.qty(r.actual), 'num');
+    c(O.qty(r.system), 'num');
+    c(r.gap == null ? '—' : O.plus(r.gap), 'num wrh-rp' + (r.gap < 0 ? ' neg' : r.gap > 0 ? ' pos' : ''));
+    c(r.unit, 'muted');
+    c(O.rp(r.price), 'num muted');
+    c(O.rp(r.value), 'num wrh-rp' + O.tone(r.value));
+  }
 });
