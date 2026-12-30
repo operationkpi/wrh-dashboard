@@ -360,7 +360,20 @@ dash.calc('opname_sessions', {
   },
 });
 
-window.wrhOpname = {sel: null, result: 'all', q: ''};
+window.wrhOpname = {sel: null, result: 'all', q: '', storage: '', month: ''};
+// Storage name out of a Code: "04 CS II 2 - JUL" is CS II, "21 CTIIIA - DES" is CT IIIA, "12 Kanz 4th - OCT" is KANZ.
+window.wrhOpname.storage_of = (code) => {
+  const name = code.replace(/^\d+\s*/, '').replace(/\s*-\s*[A-Za-z]{3,}(\s*\d+)?\s*$/, '').toUpperCase();
+  const m = /^(CS|CT)\s*([IV]+)\s*([AB])?(?![A-Z])/.exec(name);
+  if (m) return m[1] + ' ' + m[2] + (m[3] || '');
+  return name.replace(/\s+\d+(ST|ND|RD|TH)?$/, '').trim() || code;
+};
+window.wrhOpname.month_of = (s) => s.to.slice(0, 7);
+window.wrhOpname.month_label = (m) => (m ? window.wrh.date(m + '-01').slice(3) : 'No date');
+window.wrhOpname.shown = () => {
+  const O = window.wrhOpname, list = O.sessions();
+  return list && list.filter((s) => (!O.storage || O.storage_of(s.code) === O.storage) && (!O.month || O.month_of(s) === O.month));
+};
 window.wrhOpname.rp = (n) => (n == null ? '—' : (Math.round(n) < 0 ? '-' : '') + 'Rp' + Math.abs(Math.round(n)).toLocaleString('id-ID'));
 window.wrhOpname.qty = (n) => (n == null ? '—' : n.toLocaleString('id-ID', {maximumFractionDigits: 3}));
 window.wrhOpname.plus = (n) => (n > 0 ? '+' : '') + window.wrhOpname.qty(n);
@@ -371,8 +384,8 @@ window.wrhOpname.dates = (s) => {
 };
 window.wrhOpname.sessions = () => { const d = dash.data('opname_sessions'); return d.status === 'ok' ? d.data : null; };
 window.wrhOpname.current = () => {
-  const list = window.wrhOpname.sessions();
-  return list ? list.find((s) => s.code === window.wrhOpname.sel) || list[0] : null;
+  const list = window.wrhOpname.shown();
+  return (list && (list.find((s) => s.code === window.wrhOpname.sel) || list[0])) || null;
 };
 
 dash.draw('opname_pct', (el) => { const s = (window.wrhOpname.sessions() || [])[0]; el.textContent = s && s.pct != null ? window.wrhSpace.fmt(s.pct, 1) + '%' : '—'; });
@@ -398,7 +411,13 @@ dash.draw('opname_sessions', (tb) => {
     return;
   }
   const cur = window.wrhOpname.current();
-  for (const s of d.data) {
+  const shown = window.wrhOpname.shown();
+  if (!shown.length) {
+    const td = tb.insertRow().insertCell(); td.colSpan = 7; td.className = 'wrh-empty';
+    td.textContent = 'No opname for this storage and month.';
+    return;
+  }
+  for (const s of shown) {
     const tr = tb.insertRow();
     tr.className = 'pick' + (s === cur ? ' is-on' : '');
     const c = (t, cls) => { const td = tr.insertCell(); if (cls) td.className = cls; td.textContent = t; return td; };
@@ -423,6 +442,41 @@ dash.draw('opname_sessions', (tb) => {
     if (hadFocus === s.code) b.focus({preventScroll: true});
   }
 });
+
+dash.draw('opname_heading', (el) => {
+  const all = window.wrhOpname.sessions(), shown = window.wrhOpname.shown();
+  if (!all) { el.textContent = 'Opnames, newest first'; return; }
+  if (shown.length === all.length) { el.textContent = 'All ' + all.length + ' opnames, newest first'; return; }
+  const priced = shown.filter((s) => s.net != null);
+  el.textContent = shown.length + ' of ' + all.length + ' opnames' + (priced.length ? ' · net ' + window.wrhOpname.rp(priced.reduce((t, s) => t + s.net, 0)) : '');
+});
+// Each dropdown counts the opnames left by the other one.
+dash.draw('opname_pickers', () => {
+  const O = window.wrhOpname, list = O.sessions();
+  if (!list) return;
+  const fill = (id, key, of, other, otherOf, sort, label, allText) => {
+    const el = document.getElementById(id);
+    const values = [...new Set(list.map(of))].sort(sort);
+    if (O[key] && !values.includes(O[key])) O[key] = '';
+    const pool = list.filter((s) => !O[other] || otherOf(s) === O[other]);
+    const want = [['', allText + ' (' + pool.length + ')'], ...values.map((v) => [v, label(v) + ' (' + pool.filter((s) => of(s) === v).length + ')'])];
+    const sig = JSON.stringify(want);
+    if (el.dataset.sig !== sig) { el.replaceChildren(...want.map(([v, t]) => new Option(t, v))); el.dataset.sig = sig; }
+    el.value = O[key];
+    el.classList.toggle('is-on', !!O[key]);
+  };
+  const store = (s) => O.storage_of(s.code);
+  fill('wrh-ostore', 'storage', store, 'month', O.month_of, (a, b) => /^C[ST] /.test(b) - /^C[ST] /.test(a) || a.localeCompare(b), (v) => v, 'All storages');
+  fill('wrh-omonth', 'month', O.month_of, 'storage', store, (a, b) => b.localeCompare(a), O.month_label, 'All months');
+  document.getElementById('wrh-oclear').hidden = !O.storage && !O.month;
+});
+function wrhOpnameFilter(patch) {
+  Object.assign(window.wrhOpname, patch);
+  ['opname_pickers', 'opname_heading', 'opname_sessions', 'opname_title', 'opname_filters', 'opname_rows'].forEach((n) => dash.draw(n));
+}
+document.getElementById('wrh-ostore').addEventListener('change', (e) => wrhOpnameFilter({storage: e.target.value}));
+document.getElementById('wrh-omonth').addEventListener('change', (e) => wrhOpnameFilter({month: e.target.value}));
+document.getElementById('wrh-oclear').addEventListener('click', () => { wrhOpnameFilter({storage: '', month: ''}); document.getElementById('wrh-ostore').focus(); });
 
 function wrhOpnameItems() {
   const d = dash.data('opname'), cur = window.wrhOpname.current();
@@ -457,7 +511,7 @@ dash.draw('opname_rows', (tb) => {
   if (d.status !== 'ok') { msg(d.status === 'loading' ? 'Loading items…' : 'The Opname tab did not load.'); return; }
   const q = O.q.trim().toLowerCase();
   const rows = wrhOpnameItems().filter((r) => (O.result === 'all' || r.result === O.result) && (!q || r.item.toLowerCase().includes(q)));
-  if (!rows.length) { msg('No items match this filter.'); return; }
+  if (!rows.length) { msg(O.current() ? 'No items match this filter.' : 'No opname selected.'); return; }
   // Biggest value first; gaps without a price next, then matches, then items without a result.
   const rank = (r) => (r.result === 'none' ? 3 : r.result === 'match' ? 2 : r.value == null ? 1 : 0);
   rows.sort((a, b) => rank(a) - rank(b) || Math.abs(b.value || 0) - Math.abs(a.value || 0) || Math.abs(b.gap || 0) - Math.abs(a.gap || 0) || a.item.localeCompare(b.item));
