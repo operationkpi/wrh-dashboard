@@ -6,10 +6,12 @@
 //            behind each total and the per-gudang counts, because the new sheet holds totals only.
 // cbmUrl:    "CBM Project Warehouse" sheet as Excel. Its CBM Barang tab gives the m³ of each item per unit.
 // cartonItem: In and Out are also shown as cartons of this item, so different goods can be compared.
+// updatesUrl: when the data of each section last changed, saved by the "Last updated" GitHub workflow.
 window.WRH_CONFIG = {
   dataUrl: 'https://docs.google.com/spreadsheets/d/1tZu5Bk-bjXvagP5_LMuNfBsZNT9kGt67Km6OLFvbxdI/export?format=xlsx',
   soListUrl: 'https://docs.google.com/spreadsheets/d/1K0LeyGgUqvx9g0XjuB6IZldNvgo2gUrzOPhykOY5AQ8/export?format=xlsx',
   cbmUrl: 'https://docs.google.com/spreadsheets/d/1xpEtz2wnKa11lAnPKLr6P_NjrqD1ZGy_XD56WXsiVbE/export?format=xlsx',
+  updatesUrl: 'https://raw.githubusercontent.com/operationkpi/wrh-dashboard/last-updated/last-updated.json',
   cartonItem: 'KANZLER BEEF WIENER 20 x 360 GR',
   cartonName: 'Kanzler sosis',
 };

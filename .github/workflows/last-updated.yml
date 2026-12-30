@@ -1,0 +1,47 @@
+# Checks the sheets every 15 minutes and saves when each section's data last changed
+# to last-updated.json on the "last-updated" branch, where the page reads it.
+name: Last updated
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['config.js', 'dash.js', 'loaders.js', 'updated.js', 'tools/**', '.github/workflows/last-updated.yml']
+permissions:
+  contents: write
+concurrency:
+  group: last-updated
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open the last-updated branch
+        run: |
+          if git ls-remote --exit-code origin refs/heads/last-updated; then
+            git fetch --depth 1 origin last-updated
+            git worktree add -B last-updated "$RUNNER_TEMP/log" FETCH_HEAD
+          else
+            git worktree add --detach "$RUNNER_TEMP/log"
+            cd "$RUNNER_TEMP/log"
+            git checkout --orphan last-updated
+            git rm -rfq .
+          fi
+      - name: Compare the sheets with last time
+        id: compare
+        continue-on-error: true
+        run: node tools/check-updates.mjs "$RUNNER_TEMP/log/last-updated.json"
+      - name: Save changes
+        run: |
+          cd "$RUNNER_TEMP/log"
+          git add last-updated.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm 'Section data changed'
+          git push origin HEAD:last-updated
+      - name: Report a sheet that could not be read
+        if: steps.compare.outcome == 'failure'
+        run: exit 1

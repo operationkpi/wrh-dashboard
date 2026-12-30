@@ -185,6 +185,9 @@
 .wrh-iobar .n { font-variant-numeric: tabular-nums; }
 .wrh-miss { font-size: 12.5px; color: var(--w-muted); } .wrh-miss summary { cursor: pointer; color: var(--w-fg); }
 .wrh-miss ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.wrh-upd { color: var(--w-muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.wrh-ov .wrh-upd { align-self: end; margin-top: auto; }
+.wrh-sec .wrh-upd { margin-left: auto; }
 .wrh-foot { color: var(--w-muted); font-size: 11.5px; }
 @media (max-width: 520px) { .wrh { padding-top: 20px; } .wrh-brand { gap: 14px; } .wrh-logo { height: 84px; } .wrh-tile { padding: 16px; border-radius: 18px; } }
 html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
@@ -219,33 +222,38 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
         <span class="r"><span class="nm">SO Masuk Setelah Cut Off</span><b data-draw="stat" data-k="after_cutoff" data-source="status_breakdown" data-field="n" data-where="key=after_cutoff">—</b></span>
         <span class="r"><span class="nm">Belum Approve</span><b data-draw="stat" data-k="not_approved" data-source="status_breakdown" data-field="n" data-where="key=not_approved">—</b></span>
       </span>
+      <span class="wrh-upd" data-draw="updated" data-sec="so"></span>
     </button>
     <button class="wrh-ov" type="button" data-open="sec-space" aria-controls="sec-space">
       <span class="hd"><span class="wrh-secn">2</span>Space Occupancy<span class="go">Open details →</span></span>
       <span class="hero"><span class="num" data-draw="space_overall_pct" data-source="space" data-field="pct" data-where="kind=overall">—</span><span class="cap">full overall (excl. CT I) · <b data-draw="space_alert">—</b></span></span>
       <span class="wrh-mini bars" data-draw="space_mini" data-source="space"></span>
+      <span class="wrh-upd" data-draw="updated" data-sec="space"></span>
     </button>
     <button class="wrh-ov" type="button" data-open="sec-opname" aria-controls="sec-opname">
       <span class="hd"><span class="wrh-secn">3</span>Opname History<span class="go">Open details →</span></span>
       <span class="hero"><span class="num" data-draw="opname_pct">—</span><span class="cap">of items match in the latest opname, <b data-draw="opname_latest">—</b> · <span data-draw="opname_latest_date"></span></span></span>
       <span class="wrh-foot">Net gap value, last 5 opnames</span>
       <span class="wrh-mini" data-draw="opname_mini"></span>
+      <span class="wrh-upd" data-draw="updated" data-sec="opname"></span>
     </button>
     <button class="wrh-ov" type="button" data-open="sec-inventory" aria-controls="sec-inventory">
       <span class="hd"><span class="wrh-secn">4</span>Nilai Persediaan<span class="go">Open details →</span></span>
       <span class="hero"><span class="num money" data-draw="inv_short">—</span><span class="cap">inventory value on <b data-draw="inv_date">—</b></span></span>
       <span class="wrh-foot" data-draw="inv_change"></span>
       <span class="wrh-mini" data-draw="inv_mini"></span>
+      <span class="wrh-upd" data-draw="updated" data-sec="inventory"></span>
     </button>
     <button class="wrh-ov" type="button" data-open="sec-inout" aria-controls="sec-inout">
       <span class="hd"><span class="wrh-secn">5</span>In-Out Weekly<span class="go">Open details →</span></span>
       <span class="hero"><span class="num money"><span data-draw="io_n" data-newest="1" data-k="net" data-u="m3">—</span> m³</span><span class="cap">in minus out, <b data-draw="io_label" data-newest="1">—</b></span></span>
       <span class="wrh-mini" data-draw="io_mini"></span>
+      <span class="wrh-upd" data-draw="updated" data-sec="inout"></span>
     </button>
   </nav>
 
   <section class="wrh-section" id="sec-so">
-  <h2 class="wrh-sec" id="so-breakdown"><span class="wrh-secn">1</span>SO Breakdown</h2>
+  <h2 class="wrh-sec" id="so-breakdown"><span class="wrh-secn">1</span>SO Breakdown<span class="wrh-upd" data-draw="updated" data-sec="so"></span></h2>
 
   <div class="wrh-grid">
     <section class="wrh-tile" id="status">
@@ -329,7 +337,7 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
   </section>
 
   <section class="wrh-section" id="sec-space" hidden>
-  <h2 class="wrh-sec" id="space-occupancy"><span class="wrh-secn">2</span>Space Occupancy</h2>
+  <h2 class="wrh-sec" id="space-occupancy"><span class="wrh-secn">2</span>Space Occupancy<span class="wrh-upd" data-draw="updated" data-sec="space"></span></h2>
 
   <section class="wrh-tile wrh-overall" id="space-overall">
     <div class="big" data-draw="space_overall_pct" data-source="space" data-field="pct" data-where="kind=overall">—</div>
@@ -366,7 +374,7 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
   </section>
 
   <section class="wrh-section" id="sec-opname" hidden>
-  <h2 class="wrh-sec" id="opname-history"><span class="wrh-secn">3</span>Opname History</h2>
+  <h2 class="wrh-sec" id="opname-history"><span class="wrh-secn">3</span>Opname History<span class="wrh-upd" data-draw="updated" data-sec="opname"></span></h2>
 
   <section class="wrh-tile wrh-detail" id="opname-sessions">
     <div class="wrh-detail-head">
@@ -416,7 +424,7 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
   </section>
 
   <section class="wrh-section" id="sec-inventory" hidden>
-  <h2 class="wrh-sec" id="nilai-persediaan"><span class="wrh-secn">4</span>Nilai Persediaan</h2>
+  <h2 class="wrh-sec" id="nilai-persediaan"><span class="wrh-secn">4</span>Nilai Persediaan<span class="wrh-upd" data-draw="updated" data-sec="inventory"></span></h2>
 
   <section class="wrh-tile" id="inventory-latest">
     <h2>Inventory value on <span data-draw="inv_date">—</span></h2>
@@ -443,7 +451,7 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
   </section>
   <section class="wrh-section" id="sec-inout" hidden>
   <div class="wrh-detail-head">
-    <h2 class="wrh-sec" id="in-out-weekly"><span class="wrh-secn">5</span>In-Out Weekly</h2>
+    <h2 class="wrh-sec" id="in-out-weekly"><span class="wrh-secn">5</span>In-Out Weekly<span class="wrh-upd" data-draw="updated" data-sec="inout"></span></h2>
     <div class="wrh-filters"><span class="wrh-pill" data-draw="io_label">—</span><label hidden>Week <select id="wrh-ioweek" data-draw="io_week"></select></label></div>
   </div>
 
@@ -498,10 +506,11 @@ html, body { margin: 0; background: #0c0c0e; min-height: 100%; }
   </section>
   </section>
 </div>
-<script src="config.js?v=20261230-4"></script>
-<script src="dash.js?v=20261230-4"></script>
-<script src="loaders.js?v=20261230-4"></script>
-<script src="app.js?v=20261230-4"></script>
+<script src="config.js?v=20261230-5"></script>
+<script src="dash.js?v=20261230-5"></script>
+<script src="loaders.js?v=20261230-5"></script>
+<script src="app.js?v=20261230-5"></script>
+<script src="updated.js?v=20261230-5"></script>
 <script>
 dash.draw('errors', (el) => {
   const msgs = [];
