@@ -2,24 +2,24 @@
   "code": "1cba50f728512ea939addba9",
   "sets": {
     "so_summary": {
-      "hash": "e449adf78a8586bd0559354c",
-      "since": "2026-12-31T06:26:58.792Z",
+      "hash": "869db8bb7b694514a2987c46",
+      "since": "2026-12-31T07:47:25.852Z",
       "changed": true
     },
     "so_waiting": {
-      "hash": "38980c7a98accd32e85ce12a",
-      "since": "2026-12-31T06:26:58.792Z",
+      "hash": "002651ad809469b0f64af9db",
+      "since": "2026-12-31T07:47:25.852Z",
       "changed": true
     },
     "space": {
-      "hash": "958e2b5b88e194dbc9c3b23c",
-      "since": "2026-12-31T01:58:26.649Z",
+      "hash": "4d2a57a959f101c5cc148222",
+      "since": "2026-12-31T07:47:25.852Z",
       "changed": true
     },
     "opname": {
-      "hash": "16c4b9815d6300966e54a132",
-      "since": "2026-12-30T08:37:20.501Z",
-      "changed": false
+      "hash": "c0a1533a9b37801ebf237889",
+      "since": "2026-12-31T07:47:25.852Z",
+      "changed": true
     },
     "inventory": {
       "hash": "1b901ff4df86a0b59b906132",
